@@ -112,7 +112,7 @@ export const NAVIGATION: NavGroup[] = [
         href: "/agents",
         icon: Bot,
         description: "Configure the AI agents that work for your business, and what they may do.",
-        availability: "planned",
+        availability: "available",
         phase: 1,
         capabilities: [
           "Agent registry: Supervisor, Research, Sales, Finance and more",

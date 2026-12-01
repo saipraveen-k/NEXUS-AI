@@ -65,6 +65,13 @@ class Settings(BaseSettings):
     login_rate_limit_attempts: int = Field(default=10, ge=1)
     login_rate_limit_window_seconds: int = Field(default=900, ge=1)
 
+    # --- AI providers ------------------------------------------------------
+    # Server-side only. Without it, agents can be configured but not run.
+    anthropic_api_key: SecretStr | None = None
+    anthropic_base_url: str | None = None
+    ai_request_timeout_seconds: float = Field(default=120, gt=0, le=900)
+    agent_test_runs_per_hour: int = Field(default=30, ge=1)
+
     @field_validator("database_url")
     @classmethod
     def _require_postgres(cls, value: str) -> str:

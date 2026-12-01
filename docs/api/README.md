@@ -68,9 +68,37 @@ Tokens are **never** returned in response bodies.
 | ---------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------- |
 | `GET /audit-logs?limit=1..100&cursor=&action=` | admin+ | `{items, next_cursor}`, newest first. Needs `X-Organization-ID`. `action` filters by prefix (e.g. `organization.`). |
 
+## AI catalog
+
+| Method & path             | Role      | Result                                                                                                          |
+| ------------------------- | --------- | --------------------------------------------------------------------------------------------------------------- |
+| `GET /ai/catalog`         | signed in | `{provider, models, tools, templates}`. `provider` reports `configured`, `reachable` (last check) and `detail`. |
+| `POST /ai/provider/check` | admin+    | Verifies the Claude key via the Models API (spends no tokens). Cached for 5 minutes.                            |
+
+## Agents
+
+All agent endpoints are organization-scoped with `X-Organization-ID`. Members can read; admins and
+owners can change configuration and run tests.
+
+| Method & path                                                     | Role    | Result                                                                                                                                                                                                                                                       |
+| ----------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /agents`                                                     | viewer+ | Agents with their current model, effort and tool count                                                                                                                                                                                                       |
+| `POST /agents` `{name, description?, icon?, agent_type?, config}` | admin+  | **201**. Creates the agent and version 1. 409 if the name exists.                                                                                                                                                                                            |
+| `POST /agents/from-template` `{agent_type, name?}`                | admin+  | **201**. Copies a built-in template into an editable agent.                                                                                                                                                                                                  |
+| `GET /agents/{id}`                                                | viewer+ | Agent and its current configuration                                                                                                                                                                                                                          |
+| `PATCH /agents/{id}` `{name?, description?, icon?, status?}`      | admin+  | Metadata and enable/disable. Audited.                                                                                                                                                                                                                        |
+| `GET /agents/{id}/versions`                                       | viewer+ | All versions, newest first                                                                                                                                                                                                                                   |
+| `POST /agents/{id}/versions` `{config, change_note?}`             | admin+  | **201**. New immutable version; becomes current.                                                                                                                                                                                                             |
+| `POST /agents/{id}/test` `{input}`                                | admin+  | One real Claude call with the current version, no tools. Returns output, stop reason, model used (fallback aware), token usage, estimated cost and latency. **503** `provider_not_configured` without a key; **429** past the hourly per-organization limit. |
+
+`config` is `{instructions, model_id, effort, temperature, tools, limits}`. It is validated against
+the model catalog (`effort` must be supported, `temperature` only where the model accepts it) and
+the tool registry (unknown tools are rejected). `limits` is
+`{max_steps, timeout_seconds, max_output_tokens, token_budget}`.
+
 TypeScript mirrors of these schemas live in `packages/shared-types/src/`.
 
 ## Planned endpoint groups
 
-`/agents`, `/tasks`, `/runs`, `/approvals`, `/knowledge`, `/integrations`, `/usage`, `/settings`,
+`/tasks`, `/runs`, `/approvals`, `/knowledge`, `/integrations`, `/usage`, `/settings`,
 plus invitations and membership management.

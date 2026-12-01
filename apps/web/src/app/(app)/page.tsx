@@ -1,6 +1,5 @@
 import {
   Activity,
-  Bot,
   CheckCircle2,
   CircleCheckBig,
   Lightbulb,
@@ -12,6 +11,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { ActiveAgentsTile } from "@/components/dashboard/active-agents-tile";
 import { MetricTile } from "@/components/dashboard/metric-tile";
 import { PlatformStatus } from "@/components/dashboard/platform-status";
 import { SetupChecklist } from "@/components/dashboard/setup-checklist";
@@ -44,12 +44,7 @@ export default function OverviewPage() {
         <TaskComposer />
 
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <MetricTile
-            label="Active agents"
-            icon={Bot}
-            value={null}
-            caption="No agents configured"
-          />
+          <ActiveAgentsTile />
           <MetricTile
             label="Running tasks"
             icon={ListTodo}

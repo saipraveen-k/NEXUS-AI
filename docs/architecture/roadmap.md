@@ -5,13 +5,14 @@ Delivery is phase by phase and task by task. Module `phase` values in
 
 ## Phase 1: Foundation
 
-| Task | Scope                                                                                                                                                                 | Status   |
-| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| 001  | Monorepo, pnpm/Turbo, Next.js shell + design system, FastAPI foundation, PostgreSQL/pgvector, Redis, Docker Compose, health endpoints, lint/test, docs                | **Done** |
-| 002  | Authentication (argon2id, JWT + rotating refresh sessions), organizations and onboarding, RBAC, PostgreSQL RLS tenant isolation, audit log, members/settings/audit UI | **Done** |
-| —    | Invitations and membership management, email verification, password reset                                                                                             | Planned  |
-| —    | Claude provider, agent registry, Supervisor, Research Agent, tool framework                                                                                           | Planned  |
-| —    | Approval gateway, execution history, audit logs                                                                                                                       | Planned  |
+| Task | Scope                                                                                                                                                                                                            | Status   |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| 001  | Monorepo, pnpm/Turbo, Next.js shell + design system, FastAPI foundation, PostgreSQL/pgvector, Redis, Docker Compose, health endpoints, lint/test, docs                                                           | **Done** |
+| 002  | Authentication (argon2id, JWT + rotating refresh sessions), organizations and onboarding, RBAC, PostgreSQL RLS tenant isolation, audit log, members/settings/audit UI                                            | **Done** |
+| —    | Invitations and membership management, email verification, password reset                                                                                                                                        | Planned  |
+| 003  | Claude provider (refusal fallbacks, effort), model catalog, tool framework and action-level policy engine, versioned agent registry with RLS, 10 agent templates, agent studio UI, real test runs, usage records | **Done** |
+| —    | Agent runtime: Supervisor planning and delegation, Research Agent with tools, task execution and run history                                                                                                     | Planned  |
+| —    | Approval gateway, execution history, audit logs                                                                                                                                                                  | Planned  |
 
 ## Phase 2: Agent platform
 

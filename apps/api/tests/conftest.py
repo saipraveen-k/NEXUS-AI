@@ -105,6 +105,9 @@ def integration_settings(**overrides: object) -> Settings:
 
 
 TABLES_TO_TRUNCATE = (
+    "usage_records",
+    "agent_versions",
+    "agents",
     "audit_logs",
     "auth_refresh_tokens",
     "auth_sessions",
@@ -163,10 +166,15 @@ def make_api(db: Any, api_settings: Settings) -> Iterator[Any]:
     """
     clients: list[TestClient] = []
 
-    def factory(*, origin: str | None = WEB_ORIGIN, **overrides: object) -> TestClient:
+    def factory(
+        *, origin: str | None = WEB_ORIGIN, model_provider: Any = None, **overrides: object
+    ) -> TestClient:
         settings = api_settings.model_copy(update=overrides) if overrides else api_settings
         headers = {"Origin": origin} if origin else {}
-        client = make_client(create_app(settings), headers=headers)
+        app = create_app(settings)
+        if model_provider is not None:
+            app.state.model_provider = model_provider  # picked up by the lifespan
+        client = make_client(app, headers=headers)
         client.__enter__()
         clients.append(client)
         return client

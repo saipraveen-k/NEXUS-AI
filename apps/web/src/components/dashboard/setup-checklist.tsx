@@ -4,6 +4,7 @@ import { AlertCircle, CheckCircle2, Circle, Loader2 } from "lucide-react";
 
 import { useSession } from "@/components/providers/session-provider";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useAgents, useAiCatalog } from "@/hooks/use-agents";
 import { usePlatformHealth } from "@/hooks/use-platform-health";
 import { cn } from "@/lib/utils";
 
@@ -27,6 +28,22 @@ export function SetupChecklist() {
   const { data, isPending, error } = usePlatformHealth();
   // Inside the app shell a session and an organization always exist (the layout enforces it).
   const { organization } = useSession();
+  const catalog = useAiCatalog();
+  const agents = useAgents();
+  const provider = catalog.data?.provider;
+  const claude: StepState = catalog.isPending
+    ? "checking"
+    : provider?.configured
+      ? provider.reachable === false
+        ? "attention"
+        : "done"
+      : "upcoming";
+  const activeAgents = agents.data?.filter((a) => a.status === "active").length ?? 0;
+  const firstAgent: StepState = agents.isPending
+    ? "checking"
+    : activeAgents > 0
+      ? "done"
+      : "upcoming";
   const infrastructure: StepState = isPending
     ? "checking"
     : !error && data.status === "ready"
@@ -49,13 +66,21 @@ export function SetupChecklist() {
     },
     {
       title: "Connect Claude",
-      description: "Server-side model provider for your agents.",
-      state: "upcoming",
+      description:
+        claude === "done"
+          ? "Claude is configured on the server."
+          : claude === "attention"
+            ? (provider?.detail ?? "The connection check failed.")
+            : "Set ANTHROPIC_API_KEY on the API server.",
+      state: claude,
     },
     {
       title: "Configure your first agent",
-      description: "Instructions, tools and execution limits.",
-      state: "upcoming",
+      description:
+        firstAgent === "done"
+          ? `${activeAgents} active ${activeAgents === 1 ? "agent" : "agents"}.`
+          : "Add a built-in agent from the Agents page.",
+      state: firstAgent,
     },
     {
       title: "Connect business tools",

@@ -75,6 +75,22 @@ Browser ──► Next.js (apps/web) ──/api/v1 proxy──► FastAPI (apps/
 Database roles: migrations and the API connect as a non-superuser **owner** role (granted
 `nexus_app`). The application never connects as a superuser or a `BYPASSRLS` role in production.
 
+## AI layer (implemented in Task 003)
+
+| Module                         | Responsibility                                                                                                                            |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/ai/catalog.py`            | Allowlisted models with explicit capabilities (efforts, temperature support, refusal fallback, list prices)                               |
+| `app/ai/provider.py`           | Provider-neutral `ModelProvider` protocol and result types                                                                                |
+| `app/ai/anthropic_provider.py` | Claude through the official SDK: `output_config.effort`, server-side refusal fallbacks, typed error mapping, key check via the Models API |
+| `app/ai/prompts.py`            | Platform preamble + organization instructions                                                                                             |
+| `app/tools/`                   | Tool specs (Level 0/1/2, client or provider-executed), registry, policy engine                                                            |
+| `app/agents/`                  | Templates for the 10 agents, registry service (versions, test runs, usage)                                                                |
+
+Agents are stored as `agents` (identity and status) plus immutable `agent_versions` (instructions,
+model, effort, tools, limits). Editing creates a new version, and runs record which version they
+used. The model provider is created once per process and injected through `app.state`, so tests
+substitute a recording fake.
+
 ## Web authentication flow
 
 ```

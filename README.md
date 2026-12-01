@@ -7,11 +7,11 @@ NEXUS AI is a multi-tenant SaaS platform where businesses run operations, sales,
 finance and knowledge through coordinated AI agents, with human approval for every consequential
 action.
 
-> **Status: Phase 1 · Task 002 complete.** Foundation (Task 001) plus authentication,
-> organizations, RBAC, PostgreSQL row-level-security tenant isolation, and an append-only audit
-> log, with working sign-up, onboarding, team, organization-settings and audit-log screens.
-> Agents and the business modules are **not implemented yet**. The UI says so instead of showing
-> sample data. See [the roadmap](docs/architecture/roadmap.md).
+> **Status: Phase 1 · Task 003 complete.** Foundation, authentication, organizations, RBAC,
+> row-level-security tenant isolation and an audit log (Tasks 001–002), plus the agent platform
+> foundation: Claude provider, tool framework with action levels, a versioned agent registry with
+> the ten built-in agents, and real test runs. Multi-step agent execution, approvals and the
+> business modules are **not implemented yet**. See [the roadmap](docs/architecture/roadmap.md).
 
 ## Repository layout
 

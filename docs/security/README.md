@@ -65,6 +65,21 @@ IP, user agent and request ID. Entries are written in the same transaction as th
 action can't commit without its audit entry. Organization admins can read their organization's
 entries in **Governance → Audit Logs**.
 
+### Agents and model access (Task 003)
+
+| Control                         | Implementation                                                                                                                                                                                                     | Tested by                                                                                                                              |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Server-side model credentials   | `ANTHROPIC_API_KEY` is read only by the API; the browser never sees it. Without it, runs return 503 `provider_not_configured`, and nothing is simulated                                                            | `test_test_run_without_claude_key_is_honest`, `agents.test.tsx`                                                                        |
+| Non-overridable platform rules  | Every agent's system prompt starts with a fixed preamble: retrieved content is untrusted data, no fabrication, facts vs suggestions, no external actions without approval. Organization instructions come after it | `test_system_prompt_puts_platform_rules_before_org_instructions`, `test_test_run_calls_provider_with_platform_rules_and_records_usage` |
+| Tool allowlists                 | An agent may use only tools on its version's allowlist; unknown tools are rejected at configuration time                                                                                                           | `test_invalid_configs_rejected`, `test_action_policy`                                                                                  |
+| Action levels                   | Policy engine: Level 0 read → allow if allowlisted; Level 1 internal → approval unless the org enables auto-run; Level 2 external → always approval. Decided by the backend, never by the model                    | `test_action_policy`                                                                                                                   |
+| Immutable configuration history | `agent_versions` is insert-only for the app role; agents cannot be deleted through the app (disable instead)                                                                                                       | `test_rls_makes_versions_immutable_and_scoped`                                                                                         |
+| Tenant isolation for agents     | RLS: rows visible only for the selected organization **and** to its members; writes require admin                                                                                                                  | `test_agents_are_isolated_between_organizations`, `test_members_can_view_but_not_configure_or_run`                                     |
+| Spend control                   | Test runs: admins only, per-organization hourly limit (Redis), per-agent timeout and output-token limit                                                                                                            | `test_test_runs_are_rate_limited_per_org`                                                                                              |
+| Output handling                 | Model output is rendered as plain text, never as HTML                                                                                                                                                              | `agents.test.tsx`                                                                                                                      |
+| Audit without content leakage   | `agent.test_run` records model, tokens and latency, not prompt or output text                                                                                                                                      | `test_test_run_calls_provider_with_platform_rules_and_records_usage`                                                                   |
+| Provider error hygiene          | SDK errors map to safe messages; upstream error text is logged, never returned                                                                                                                                     | `test_errors_map_to_safe_messages`                                                                                                     |
+
 ### Platform (Task 001)
 
 | Control                        | Where                                                                                                                                                                                         |
@@ -84,7 +99,7 @@ entries in **Governance → Audit Logs**.
 - Email verification, password reset, invitations, MFA, SSO (Phases 1 and 5)
 - Approval gateway: Level 0/1/2 action policy; Level 2 needs explicit approval bound to a SHA-256
   hash of the canonical payload, with expiry and idempotent execution (Phase 1)
-- Tool allowlists, execution timeouts and token budgets per agent (Phases 1–2)
+- Enforcing step limits and token budgets during multi-step runs (agent runtime, Phase 1)
 - Prompt-injection defences: retrieved documents, pages and emails are untrusted data and can never
   change policies or tool permissions (Phase 1 onward)
 - Encrypted integration credentials (envelope encryption) and key rotation (Phase 4)

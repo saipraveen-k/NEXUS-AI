@@ -53,6 +53,8 @@ services:
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-true}
+      # Optional: without it agents are configurable but cannot run.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       # The API is reachable only via loopback and the compose network (the web proxy),
       # so X-Forwarded-For from those peers is trusted for client IPs and rate limits.
       FORWARDED_ALLOW_IPS: "*"
