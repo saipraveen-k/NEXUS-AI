@@ -1,0 +1,22 @@
+{
+  "name": "@nexus/shared-types",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Runtime-validated API contracts (Zod) shared by NEXUS AI TypeScript apps.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

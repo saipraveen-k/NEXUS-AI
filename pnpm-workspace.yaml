@@ -1,0 +1,13 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "services/*"
+
+minimumReleaseAgeExclude:
+  - lucide-react@1.85.0
+  - tailwind-merge@3.7.2
+
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
+  - unrs-resolver

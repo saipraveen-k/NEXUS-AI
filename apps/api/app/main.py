@@ -1,0 +1,69 @@
+"""NEXUS AI API — application factory."""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.v1.router import API_V1_PREFIX, api_router
+from app.core.config import Settings, get_settings
+from app.core.errors import register_exception_handlers
+from app.core.logging import configure_logging, get_logger
+from app.core.middleware import REQUEST_ID_HEADER, RequestContextMiddleware
+from app.db.redis import create_redis
+from app.db.session import create_engine, create_session_factory
+
+logger = get_logger("nexus.app")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    settings: Settings = app.state.settings
+    engine = create_engine(settings.database_url)
+    redis = create_redis(settings.redis_url, timeout_seconds=settings.health_check_timeout_seconds)
+    app.state.db_engine = engine
+    app.state.db_session_factory = create_session_factory(engine)
+    app.state.redis = redis
+    logger.info("app.startup", environment=settings.environment, version=settings.version)
+    try:
+        yield
+    finally:
+        await redis.aclose()
+        await engine.dispose()
+        logger.info("app.shutdown")
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    configure_logging(settings.log_level, json_output=settings.log_json)
+
+    docs_enabled = not settings.is_production
+    app = FastAPI(
+        title=settings.app_name,
+        version=settings.version,
+        description="NEXUS AI — The Autonomous Business Operating System.",
+        lifespan=lifespan,
+        openapi_url=f"{API_V1_PREFIX}/openapi.json" if docs_enabled else None,
+        docs_url="/api/docs" if docs_enabled else None,
+        redoc_url=None,
+    )
+    app.state.settings = settings
+
+    app.add_middleware(RequestContextMiddleware)
+    if settings.cors_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=settings.cors_origins,
+            allow_credentials=True,
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+            allow_headers=["Authorization", "Content-Type", REQUEST_ID_HEADER],
+            expose_headers=[REQUEST_ID_HEADER],
+        )
+
+    register_exception_handlers(app)
+    app.include_router(api_router)
+    return app
+
+
+app = create_app()

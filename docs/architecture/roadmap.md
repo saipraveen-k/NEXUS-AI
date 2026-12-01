@@ -1,0 +1,32 @@
+# Roadmap
+
+Delivery is phase by phase and task by task. Module `phase` values in
+`apps/web/src/config/navigation.ts` refer to this document.
+
+## Phase 1: Foundation
+
+| Task | Scope                                                                                                                                                  | Status   |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| 001  | Monorepo, pnpm/Turbo, Next.js shell + design system, FastAPI foundation, PostgreSQL/pgvector, Redis, Docker Compose, health endpoints, lint/test, docs | **Done** |
+| —    | Authentication, organization onboarding, tenant isolation (RLS)                                                                                        | Planned  |
+| —    | Claude provider, agent registry, Supervisor, Research Agent, tool framework                                                                            | Planned  |
+| —    | Approval gateway, execution history, audit logs                                                                                                        | Planned  |
+
+## Phase 2: Agent platform
+
+Agent versioning, agent configuration studio, multi-agent delegation, persistent execution state,
+agent observability, usage accounting, workflow foundation.
+
+## Phase 3: Business intelligence
+
+Sales (including BNI referral workflows), Customer, Marketing, Finance (deterministic figures),
+Operations, Executive and Knowledge intelligence.
+
+## Phase 4: Integrations
+
+Google Workspace, Gmail, Calendar, Slack, CRM and accounting integrations, webhooks.
+
+## Phase 5: Enterprise and commercialization
+
+Plans, billing, usage limits, advanced RBAC, SSO, enterprise administration, industry templates,
+production hardening.
