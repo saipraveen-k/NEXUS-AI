@@ -1,10 +1,13 @@
 "use client";
 
-import { Keyboard, LogIn, Monitor, Moon, Settings2, Sun, UserRound } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Keyboard, LogOut, Monitor, Moon, Settings2, Sun } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
+import { useSession } from "@/components/providers/session-provider";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,18 +31,42 @@ export const THEME_OPTIONS = [
   { value: "system", label: "System", icon: Monitor },
 ] as const;
 
-function GuestAvatar({ className }: { className?: string }) {
+export function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const letters = parts.length > 1 ? [parts[0], parts[parts.length - 1]] : parts;
+  return letters.map((p) => p?.charAt(0).toUpperCase() ?? "").join("") || "?";
+}
+
+function UserAvatar({ name, className }: { name: string; className?: string }) {
   return (
     <span
       className={cn(
-        "flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-surface-elevated text-fg-muted",
+        "flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-surface-elevated text-[11px] font-semibold text-fg-secondary",
         className,
       )}
       aria-hidden
     >
-      <UserRound className="size-3.5" strokeWidth={1.75} />
+      {initials(name)}
     </span>
   );
+}
+
+function useSignOut() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [pending, setPending] = useState(false);
+  const signOut = async () => {
+    setPending(true);
+    try {
+      // Revokes the server-side session; cookies are cleared by the response.
+      await fetch("/api/v1/auth/logout", { method: "POST", cache: "no-store" });
+    } finally {
+      queryClient.clear();
+      router.replace("/sign-in");
+      router.refresh();
+    }
+  };
+  return { signOut, pending };
 }
 
 function UserMenuContent({
@@ -52,11 +79,13 @@ function UserMenuContent({
   onOpenShortcuts?: (() => void) | undefined;
 }) {
   const { theme, setTheme } = useTheme();
+  const { user } = useSession();
+  const { signOut, pending } = useSignOut();
   return (
-    <DropdownMenuContent align={align} side={side ?? "bottom"} className="w-60">
+    <DropdownMenuContent align={align} side={side ?? "bottom"} className="w-64">
       <DropdownMenuLabel className="flex flex-col gap-0.5">
-        <span className="text-sm text-fg">Not signed in</span>
-        <span className="font-normal">Authentication is not configured yet.</span>
+        <span className="truncate text-sm text-fg">{user.full_name}</span>
+        <span className="truncate font-normal">{user.email}</span>
       </DropdownMenuLabel>
       <DropdownMenuSeparator />
       <DropdownMenuSub>
@@ -89,9 +118,9 @@ function UserMenuContent({
         </DropdownMenuItem>
       ) : null}
       <DropdownMenuSeparator />
-      <DropdownMenuItem disabled>
-        <LogIn />
-        Sign in
+      <DropdownMenuItem disabled={pending} onSelect={() => void signOut()}>
+        <LogOut />
+        {pending ? "Signing out…" : "Sign out"}
       </DropdownMenuItem>
     </DropdownMenuContent>
   );
@@ -99,13 +128,17 @@ function UserMenuContent({
 
 /** Compact avatar trigger for the top bar. */
 export function UserMenu({ onOpenCommandPalette }: { onOpenCommandPalette?: () => void }) {
+  const { user } = useSession();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        aria-label="Account menu"
+        aria-label={`Account menu for ${user.full_name}`}
       >
-        <GuestAvatar className="transition-colors hover:border-border-strong" />
+        <UserAvatar
+          name={user.full_name}
+          className="transition-colors hover:border-border-strong"
+        />
       </DropdownMenuTrigger>
       <UserMenuContent align="end" onOpenShortcuts={onOpenCommandPalette} />
     </DropdownMenu>
@@ -120,6 +153,7 @@ export function SidebarProfile({
   collapsed: boolean;
   onOpenCommandPalette?: () => void;
 }) {
+  const { user } = useSession();
   const trigger: ReactNode = (
     <DropdownMenuTrigger
       className={cn(
@@ -127,13 +161,13 @@ export function SidebarProfile({
         "transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-ring",
         collapsed && "justify-center px-0",
       )}
-      aria-label="Account menu"
+      aria-label={`Account menu for ${user.full_name}`}
     >
-      <GuestAvatar />
+      <UserAvatar name={user.full_name} />
       {collapsed ? null : (
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13px] font-medium text-fg">Guest</span>
-          <span className="block truncate text-[11px] text-fg-muted">Not signed in</span>
+          <span className="block truncate text-[13px] font-medium text-fg">{user.full_name}</span>
+          <span className="block truncate text-[11px] text-fg-muted">{user.email}</span>
         </span>
       )}
     </DropdownMenuTrigger>
@@ -143,7 +177,7 @@ export function SidebarProfile({
       {collapsed ? (
         <Tooltip>
           <TooltipTrigger asChild>{trigger}</TooltipTrigger>
-          <TooltipContent side="right">Account</TooltipContent>
+          <TooltipContent side="right">{user.full_name}</TooltipContent>
         </Tooltip>
       ) : (
         trigger

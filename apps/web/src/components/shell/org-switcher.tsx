@@ -1,7 +1,11 @@
 "use client";
 
-import { Building2, ChevronsUpDown, Plus } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Check, ChevronsUpDown, Plus } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 
+import { setActiveOrganizationCookie, useSession } from "@/components/providers/session-provider";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,11 +17,34 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-/**
- * Organization switcher. Organizations are created after sign-in, which is not
- * configured yet, so this shows the honest "no organization" state.
- */
+const ROLE_LABEL = { owner: "Owner", admin: "Admin", member: "Member", viewer: "Viewer" } as const;
+
+export function OrgAvatar({ name, className }: { name: string; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "flex size-6 shrink-0 items-center justify-center rounded-md bg-accent-subtle text-[11px] font-semibold text-accent ring-1 ring-accent/20 ring-inset",
+        className,
+      )}
+    >
+      {name.trim().charAt(0).toUpperCase() || "?"}
+    </span>
+  );
+}
+
 export function OrgSwitcher({ collapsed = false }: { collapsed?: boolean }) {
+  const { user, organization } = useSession();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+
+  const switchTo = (organizationId: string) => {
+    if (organizationId === organization.id) return;
+    setActiveOrganizationCookie(organizationId);
+    queryClient.clear(); // never show one organization's cached data under another
+    router.refresh();
+  };
+
   const trigger = (
     <DropdownMenuTrigger
       className={cn(
@@ -25,16 +52,18 @@ export function OrgSwitcher({ collapsed = false }: { collapsed?: boolean }) {
         "transition-colors hover:border-border-strong hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-ring",
         collapsed && "size-10 justify-center px-0",
       )}
-      aria-label="Switch organization"
+      aria-label={`Organization: ${organization.name}. Switch organization`}
     >
-      <span className="flex size-6 shrink-0 items-center justify-center rounded-md border border-dashed border-border-strong text-fg-muted">
-        <Building2 className="size-3.5" strokeWidth={1.75} />
-      </span>
+      <OrgAvatar name={organization.name} />
       {collapsed ? null : (
         <>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13px] font-medium text-fg">No organization</span>
-            <span className="block truncate text-[11px] text-fg-muted">Sign in to set up</span>
+            <span className="block truncate text-[13px] font-medium text-fg">
+              {organization.name}
+            </span>
+            <span className="block truncate text-[11px] text-fg-muted">
+              {ROLE_LABEL[organization.role]}
+            </span>
           </span>
           <ChevronsUpDown className="size-3.5 shrink-0 text-fg-muted" />
         </>
@@ -47,21 +76,27 @@ export function OrgSwitcher({ collapsed = false }: { collapsed?: boolean }) {
       {collapsed ? (
         <Tooltip>
           <TooltipTrigger asChild>{trigger}</TooltipTrigger>
-          <TooltipContent side="right">No organization</TooltipContent>
+          <TooltipContent side="right">{organization.name}</TooltipContent>
         </Tooltip>
       ) : (
         trigger
       )}
-      <DropdownMenuContent align="start" className="w-64">
+      <DropdownMenuContent align="start" side={collapsed ? "right" : "bottom"} className="w-64">
         <DropdownMenuLabel>Organizations</DropdownMenuLabel>
-        <p className="px-2 pb-2 text-xs leading-relaxed text-fg-muted">
-          You are not a member of any organization yet. Organizations are created during onboarding,
-          after authentication is enabled.
-        </p>
+        {user.memberships.map(({ organization: org, role }) => (
+          <DropdownMenuItem key={org.id} onSelect={() => switchTo(org.id)}>
+            <OrgAvatar name={org.name} className="size-5 text-[10px]" />
+            <span className="min-w-0 flex-1 truncate text-fg">{org.name}</span>
+            <span className="text-[11px] text-fg-muted">{ROLE_LABEL[role]}</span>
+            {org.id === organization.id ? <Check className="text-accent!" /> : null}
+          </DropdownMenuItem>
+        ))}
         <DropdownMenuSeparator />
-        <DropdownMenuItem disabled>
-          <Plus />
-          Create organization
+        <DropdownMenuItem asChild>
+          <Link href="/onboarding?new=1">
+            <Plus />
+            Create organization
+          </Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

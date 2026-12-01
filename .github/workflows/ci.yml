@@ -52,6 +52,7 @@ jobs:
       DATABASE_URL: postgresql+psycopg://nexus:nexus_ci_password@localhost:5432/nexus
       REDIS_URL: redis://localhost:6379/0
       RUN_INTEGRATION_TESTS: "1"
+      JWT_SECRET: ci-only-test-secret-not-used-anywhere-else-0123456789
     defaults:
       run:
         working-directory: apps/api

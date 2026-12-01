@@ -5,12 +5,13 @@ Delivery is phase by phase and task by task. Module `phase` values in
 
 ## Phase 1: Foundation
 
-| Task | Scope                                                                                                                                                  | Status   |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
-| 001  | Monorepo, pnpm/Turbo, Next.js shell + design system, FastAPI foundation, PostgreSQL/pgvector, Redis, Docker Compose, health endpoints, lint/test, docs | **Done** |
-| —    | Authentication, organization onboarding, tenant isolation (RLS)                                                                                        | Planned  |
-| —    | Claude provider, agent registry, Supervisor, Research Agent, tool framework                                                                            | Planned  |
-| —    | Approval gateway, execution history, audit logs                                                                                                        | Planned  |
+| Task | Scope                                                                                                                                                                 | Status   |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| 001  | Monorepo, pnpm/Turbo, Next.js shell + design system, FastAPI foundation, PostgreSQL/pgvector, Redis, Docker Compose, health endpoints, lint/test, docs                | **Done** |
+| 002  | Authentication (argon2id, JWT + rotating refresh sessions), organizations and onboarding, RBAC, PostgreSQL RLS tenant isolation, audit log, members/settings/audit UI | **Done** |
+| —    | Invitations and membership management, email verification, password reset                                                                                             | Planned  |
+| —    | Claude provider, agent registry, Supervisor, Research Agent, tool framework                                                                                           | Planned  |
+| —    | Approval gateway, execution history, audit logs                                                                                                                       | Planned  |
 
 ## Phase 2: Agent platform
 

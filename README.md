@@ -7,10 +7,11 @@ NEXUS AI is a multi-tenant SaaS platform where businesses run operations, sales,
 finance and knowledge through coordinated AI agents, with human approval for every consequential
 action.
 
-> **Status: Phase 1 · Task 001 (foundation).** The monorepo, design system, application shell,
-> API foundation, health checks and local infrastructure exist. Authentication, organizations,
-> agents and every business module are **not implemented yet**. The UI says so instead of
-> showing sample data. See [the roadmap](docs/architecture/roadmap.md).
+> **Status: Phase 1 · Task 002 complete.** Foundation (Task 001) plus authentication,
+> organizations, RBAC, PostgreSQL row-level-security tenant isolation, and an append-only audit
+> log, with working sign-up, onboarding, team, organization-settings and audit-log screens.
+> Agents and the business modules are **not implemented yet**. The UI says so instead of showing
+> sample data. See [the roadmap](docs/architecture/roadmap.md).
 
 ## Repository layout
 
@@ -39,33 +40,33 @@ cp .env.example .env              # local development defaults
 pnpm install                      # JS workspace
 (cd apps/api && uv sync)          # Python API
 pnpm infra:up                     # PostgreSQL (pgvector) + Redis
-pnpm db:migrate                   # enables the vector and pgcrypto extensions
+pnpm db:migrate                   # extensions, identity tables, RLS policies
 pnpm dev                          # web on :3000, API on :8000
 ```
 
-Open http://localhost:3000. The **Platform status** card on the Overview page reads
-`GET /api/v1/health/ready` live and shows the state of each dependency.
+Open http://localhost:3000, create an account, then create your organization. The
+**Platform status** card on the Overview reads `GET /api/v1/health/ready` live.
 
 Full instructions: [docs/development/setup.md](docs/development/setup.md).
 
 ## Common commands
 
-| Command             | What it does                                          |
-| ------------------- | ----------------------------------------------------- |
-| `pnpm dev`          | Run web and API in watch mode (Turbo)                 |
-| `pnpm lint`         | ESLint (web), `tsc` (shared-types), Ruff (API)        |
-| `pnpm typecheck`    | TypeScript and mypy (strict)                          |
-| `pnpm test`         | Vitest (web, shared-types) and pytest (API)           |
-| `pnpm build`        | Production build of the web app                       |
-| `pnpm format`       | Prettier (TS, CSS, Markdown, YAML)                    |
-| `pnpm infra:up`     | Start PostgreSQL and Redis containers                 |
-| `pnpm db:migrate`   | Apply Alembic migrations                              |
-| `scripts/verify.sh` | Run every check, including live health against Docker |
+| Command             | What it does                                           |
+| ------------------- | ------------------------------------------------------ |
+| `pnpm dev`          | Run web and API in watch mode (Turbo)                  |
+| `pnpm lint`         | ESLint (web), `tsc` (shared-types), Ruff (API)         |
+| `pnpm typecheck`    | TypeScript and mypy (strict)                           |
+| `pnpm test`         | Vitest (web, shared-types) and pytest unit tests (API) |
+| `pnpm build`        | Production build of the web app                        |
+| `pnpm format`       | Prettier (TS, CSS, Markdown, YAML)                     |
+| `pnpm infra:up`     | Start PostgreSQL and Redis containers                  |
+| `pnpm db:migrate`   | Apply Alembic migrations                               |
+| `scripts/verify.sh` | Run every check, including live health against Docker  |
 
 ## Principles
 
 - **Honest by default.** No mock data stands in for real operations, and no feature claims to work before it does.
-- **Tenant isolation in the backend.** Organization scoping and PostgreSQL RLS, never frontend filtering.
+- **Tenant isolation in the backend.** API membership checks, RBAC and PostgreSQL RLS, never frontend filtering. Cross-tenant access is covered by API- and SQL-level tests.
 - **Human approval for consequential actions.** External or sensitive actions (Level 2) always need an approval bound to a payload hash.
 - **Auditable agents.** Every important agent action is recorded.
 

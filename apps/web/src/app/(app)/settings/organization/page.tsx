@@ -1,9 +1,18 @@
 import type { Metadata } from "next";
 
-import { ModulePage } from "@/components/modules/module-page";
+import { OrganizationSettingsView } from "@/components/modules/organization-settings-view";
+import { PageHeader } from "@/components/modules/page-header";
+import { findNavItem } from "@/config/navigation";
 
-export const metadata: Metadata = { title: "Organization Settings" };
+const item = findNavItem("organization");
+
+export const metadata: Metadata = { title: item.title };
 
 export default function Page() {
-  return <ModulePage id="organization" />;
+  return (
+    <>
+      <PageHeader title={item.title} description={item.description} />
+      <OrganizationSettingsView />
+    </>
+  );
 }

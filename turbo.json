@@ -22,6 +22,9 @@
     "dev": {
       "cache": false,
       "persistent": true
+    },
+    "@nexus/web#typecheck": {
+      "dependsOn": ["^build", "@nexus/web#build"]
     }
   }
 }

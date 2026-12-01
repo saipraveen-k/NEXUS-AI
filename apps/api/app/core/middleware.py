@@ -45,3 +45,40 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
             duration_ms=duration_ms,
         )
         return response
+
+
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+class OriginCheckMiddleware(BaseHTTPMiddleware):
+    """CSRF defence for cookie-authenticated, state-changing requests.
+
+    Auth cookies are SameSite=Lax. On top of that, any unsafe request must:
+    * carry an allowlisted ``Origin`` if it sends one, and
+    * carry an allowlisted ``Origin`` if it presents auth cookies (browsers always
+      send Origin on cross-origin and same-origin POSTs).
+    Bearer-token clients that send no cookies and no Origin are unaffected.
+    """
+
+    def __init__(self, app: object, *, allowed_origins: list[str], cookie_names: tuple[str, ...]):
+        super().__init__(app)  # type: ignore[arg-type]
+        self._allowed = {o.rstrip("/") for o in allowed_origins}
+        self._cookie_names = cookie_names
+
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        if request.method not in SAFE_METHODS:
+            origin = request.headers.get("origin")
+            has_auth_cookie = any(name in request.cookies for name in self._cookie_names)
+            if (origin is not None and origin.rstrip("/") not in self._allowed) or (
+                origin is None and has_auth_cookie
+            ):
+                logger.warning(
+                    "request.origin_rejected", path=request.url.path, origin=origin or "<none>"
+                )
+                # Imported lazily to avoid a cycle (errors -> logging -> middleware).
+                from app.core.errors import error_response
+
+                return error_response(
+                    request, 403, "origin_rejected", "Cross-site request blocked."
+                )
+        return await call_next(request)

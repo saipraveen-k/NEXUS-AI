@@ -1,33 +1,49 @@
 """Application settings loaded from the environment.
 
-Connection URLs have no defaults on purpose: a deployment that forgets to
-configure them must fail at startup, not silently talk to localhost.
+Connection URLs and the JWT secret have no defaults on purpose: a deployment
+that forgets to configure them must fail at startup, not silently run with
+an insecure or local value.
 """
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _API_ROOT = Path(__file__).resolve().parents[2]
-_REPO_ROOT = _API_ROOT.parents[1]
+
+
+def _env_files(api_root: Path) -> tuple[Path, ...]:
+    """Repo-root .env (shared by all services), then apps/api/.env as an override.
+
+    Inside a container the API lives at /app, so there is no repo root: only the
+    environment (and an optional /app/.env) apply.
+    """
+    files = [api_root / ".env"]
+    if len(api_root.parents) >= 2:
+        files.insert(0, api_root.parents[1] / ".env")
+    return tuple(files)
+
 
 Environment = Literal["development", "test", "staging", "production"]
+
+# Markers that identify development placeholder secrets (see .env.example).
+_INSECURE_SECRET_MARKERS = ("dev-only", "change-me", "changeme", "insecure")
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         # The repo-root .env is shared by every service; an apps/api/.env overrides it.
-        env_file=(_REPO_ROOT / ".env", _API_ROOT / ".env"),
+        env_file=_env_files(_API_ROOT),
         env_file_encoding="utf-8",
         extra="ignore",
         case_sensitive=False,
     )
 
     app_name: str = "NEXUS AI API"
-    version: str = "0.1.0"
+    version: str = "0.2.0"
     environment: Environment = "development"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     log_json: bool = False
@@ -37,6 +53,17 @@ class Settings(BaseSettings):
 
     cors_allowed_origins: str = ""
     health_check_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
+
+    # --- Authentication -----------------------------------------------------
+    jwt_secret: SecretStr = Field(min_length=32)
+    jwt_issuer: str = "nexus-ai"
+    access_token_ttl_seconds: int = Field(default=900, ge=60, le=3600)
+    refresh_token_ttl_seconds: int = Field(default=60 * 60 * 24 * 30, ge=3600)
+    # None = secure cookies everywhere except development and test.
+    cookie_secure: bool | None = None
+    allow_registration: bool = True
+    login_rate_limit_attempts: int = Field(default=10, ge=1)
+    login_rate_limit_window_seconds: int = Field(default=900, ge=1)
 
     @field_validator("database_url")
     @classmethod
@@ -53,6 +80,14 @@ class Settings(BaseSettings):
             raise ValueError("REDIS_URL must start with redis:// or rediss://")
         return value
 
+    @model_validator(mode="after")
+    def _reject_placeholder_secrets_outside_dev(self) -> Self:
+        if self.environment in ("staging", "production"):
+            secret = self.jwt_secret.get_secret_value().lower()
+            if any(marker in secret for marker in _INSECURE_SECRET_MARKERS):
+                raise ValueError("JWT_SECRET is a development placeholder; set a real secret")
+        return self
+
     @property
     def cors_origins(self) -> list[str]:
         return [o.strip() for o in self.cors_allowed_origins.split(",") if o.strip()]
@@ -61,7 +96,13 @@ class Settings(BaseSettings):
     def is_production(self) -> bool:
         return self.environment == "production"
 
+    @property
+    def secure_cookies(self) -> bool:
+        if self.cookie_secure is not None:
+            return self.cookie_secure
+        return self.environment not in ("development", "test")
+
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    return Settings()  # values come from the environment

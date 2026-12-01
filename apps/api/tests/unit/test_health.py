@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from app.api.v1.routes.health import get_health_checker
 from app.main import create_app
 from app.schemas.health import ComponentHealth
-from tests.conftest import unit_settings
+from tests.conftest import make_client, unit_settings
 
 
 class StaticChecker:
@@ -20,7 +20,7 @@ class StaticChecker:
 def _client_with(components: list[ComponentHealth]) -> Iterator[TestClient]:
     app = create_app(unit_settings())
     app.dependency_overrides[get_health_checker] = lambda: StaticChecker(components)
-    with TestClient(app) as client:
+    with make_client(app) as client:
         yield client
 
 

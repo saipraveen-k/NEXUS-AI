@@ -2,6 +2,7 @@
 
 import { AlertCircle, CheckCircle2, Circle, Loader2 } from "lucide-react";
 
+import { useSession } from "@/components/providers/session-provider";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { usePlatformHealth } from "@/hooks/use-platform-health";
 import { cn } from "@/lib/utils";
@@ -21,9 +22,11 @@ const STATE_ICON = {
   upcoming: { icon: Circle, className: "text-fg-muted", label: "Not started" },
 } as const;
 
-/** Onboarding progress. Only the infrastructure step is verifiable today, and it is checked live. */
+/** Onboarding progress. Each completed step reflects live state, never an assumption. */
 export function SetupChecklist() {
   const { data, isPending, error } = usePlatformHealth();
+  // Inside the app shell a session and an organization always exist (the layout enforces it).
+  const { organization } = useSession();
   const infrastructure: StepState = isPending
     ? "checking"
     : !error && data.status === "ready"
@@ -41,8 +44,8 @@ export function SetupChecklist() {
     },
     {
       title: "Sign in and create your organization",
-      description: "Secure authentication and organization onboarding.",
-      state: "upcoming",
+      description: `Signed in to ${organization.name}.`,
+      state: "done",
     },
     {
       title: "Connect Claude",

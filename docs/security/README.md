@@ -1,39 +1,97 @@
 # Security
 
-This document separates controls that are **implemented** from controls that are **planned**.
-Do not rely on a planned control.
+This document separates controls that are **implemented and tested** from controls that are
+**planned**. Do not rely on a planned control.
 
-## Implemented (Task 001)
+## Implemented
 
-| Control                          | Where                                                                                                                                                       |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No secrets in frontend code      | Browser calls a same-origin proxy; `API_INTERNAL_URL` is server-only                                                                                        |
-| Proxy header allowlist           | `apps/web/src/app/api/v1/[...path]/route.ts` forwards only `accept`, `authorization`, `content-type`, `x-request-id`; rejects `..` and unsafe path segments |
-| Security headers                 | `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` (`next.config.ts`)                                                              |
-| No internals in errors           | Generic 500 envelope; health failures report exception type only. Unit-tested                                                                               |
-| Log-injection-safe request IDs   | Caller IDs accepted only if `[A-Za-z0-9._-]{8,128}`. Unit-tested                                                                                            |
-| CORS allowlist                   | `CORS_ALLOWED_ORIGINS`; unknown origins get no CORS headers. Unit-tested                                                                                    |
-| API docs off in production       | `/api/docs` and OpenAPI return 404 when `ENVIRONMENT=production`. Unit-tested                                                                               |
-| Fail-closed configuration        | `DATABASE_URL` / `REDIS_URL` required and scheme-validated                                                                                                  |
-| Local ports bound to loopback    | Compose publishes PostgreSQL, Redis, API and web on `127.0.0.1` only                                                                                        |
-| Non-root containers              | API and web images run as an unprivileged `nexus` user                                                                                                      |
-| Secrets excluded from git/images | `.gitignore` and `.dockerignore` exclude `.env*` (except `.env.example`)                                                                                    |
+### Identity and sessions (Task 002)
 
-## Planned (with the task that delivers it)
+| Control                 | Implementation                                                                                                                     | Tested by                                                                    |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Password hashing        | argon2id (argon2-cffi defaults: t=3, m=64 MiB, p=4); transparent rehash on login                                                   | `test_security.py`, `test_password_is_stored_as_argon2_hash`                 |
+| Password policy         | 12–128 characters, not blank; enforced by API (Pydantic) and mirrored in the UI                                                    | `test_password_policy_*`, `auth.test.ts`                                     |
+| Access tokens           | HS256 JWT, 15 min, explicit algorithm allowlist (rejects `none`), required `iss`/`aud`/`typ`/`exp` claims                          | `test_security.py` (expired, tampered, foreign secret, alg none, wrong type) |
+| Server-side sessions    | Every access token is bound to an `auth_sessions` row checked on **every** request, so revocation is immediate                     | `test_logout_revokes_session_server_side`                                    |
+| Refresh tokens          | 384-bit random, stored as SHA-256 only, rotated on every use, absolute 30-day lifetime                                             | `test_refresh_rotates_and_detects_reuse`                                     |
+| Refresh reuse detection | Presenting an already-used refresh token revokes the whole session and writes an audit event                                       | same                                                                         |
+| Token transport         | httpOnly, SameSite=Lax cookies; `Secure` outside development and test; never in response bodies or JS                              | `test_register_sets_httponly_cookies…`                                       |
+| CSRF                    | SameSite=Lax, **plus** unsafe requests must carry an allowlisted `Origin` if they send one or present auth cookies                 | `test_cookie_authenticated_write_requires_trusted_origin`, unit tests        |
+| Credential stuffing     | Redis fixed-window limits per email (10/15 min) and per IP (30/15 min); registration 10/hour/IP; **fails closed** if Redis is down | `test_login_rate_limited_per_email`                                          |
+| Account enumeration     | Identical error and equalised timing (dummy argon2 verify) for unknown email and wrong password                                    | `test_login_errors_are_generic`                                              |
+| Open redirects          | Post-sign-in `next` accepts only same-site relative paths                                                                          | `safe-redirect.test.ts`, `sign-in-form.test.tsx`                             |
+| Secret hygiene          | `JWT_SECRET` required (≥ 32 chars); placeholder values rejected in staging and production                                          | `test_placeholder_jwt_secret_rejected_in_production`                         |
 
-- **Authentication and JWT validation**, plus **RBAC** (Phase 1)
-- **Tenant isolation**: organization-scoped queries **and** PostgreSQL RLS, app connects as a
-  non-superuser role (Phase 1)
-- **Approval gateway**: Level 0/1/2 action policy; Level 2 needs explicit approval bound to a
-  SHA-256 hash of the canonical payload, with expiry and idempotent execution (Phase 1)
-- **Audit logs** for every consequential action (Phase 1)
-- **Tool allowlists**, execution timeouts and token budgets per agent (Phase 1–2)
-- **Prompt-injection defences**: retrieved documents, web pages and emails are untrusted data and
-  can never change policies or tool permissions (Phase 1 onward)
-- **Encrypted integration credentials** (envelope encryption) and a key-rotation procedure (Phase 4)
-- **Rate limiting** backed by Redis (Phase 1–2)
-- **Secure uploads**: type sniffing, size limits, isolated storage (Phase 3)
-- **Backup and recovery**: managed PostgreSQL PITR and documented restore drills (Phase 5)
+Duplicate-email registration returns 409. That reveals whether an address is registered, a
+deliberate usability trade-off. It is rate limited per IP. Revisit when email verification lands.
+
+### Tenant isolation (Task 002)
+
+Isolation is enforced three times, so a single bug cannot leak data across organizations:
+
+1. **API membership check.** Every organization-scoped request resolves the caller's membership
+   and returns **404** (not 403) for organizations they don't belong to, so other tenants'
+   existence is never confirmed.
+2. **RBAC.** Built-in roles (`owner > admin > member > viewer`). For example, only admins and
+   owners can rename an organization or read the audit log.
+3. **PostgreSQL row-level security.** Request transactions run `SET LOCAL ROLE nexus_app` with
+   `app.user_id` and `app.org_id` set. Policies on `users`, `organizations`, `memberships` and
+   `audit_logs` decide visibility. The context is re-applied on every transaction begin, so it
+   survives commits.
+
+| Property                                                               | Tested by                                                                                     |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Cross-tenant GET/PATCH/members/audit log → 404, no data in error text  | `test_cross_tenant_access_returns_404`, `test_cross_tenant_audit_log_access_denied`           |
+| RLS hides other tenants even with an explicit `WHERE id = <other org>` | `test_rls_scopes_every_tenant_table`                                                          |
+| No user context → zero rows in every tenant table                      | `test_rls_without_user_context_sees_nothing`                                                  |
+| Cannot update another org or self-grant ownership via SQL              | `test_rls_blocks_cross_tenant_writes`                                                         |
+| Audit log is append-only for the app role (no UPDATE/DELETE grant)     | `test_audit_log_is_append_only_for_app_role`                                                  |
+| App role cannot read sessions or refresh-token hashes                  | `test_app_role_cannot_read_credentials_or_sessions`                                           |
+| Member cannot administer; admin can, and the change is audited         | `test_rbac_member_reads_but_cannot_administer`, `test_admin_can_rename_and_change_is_audited` |
+
+Only one narrow path bypasses RLS: the **system session**, used for sign-up, sign-in, refresh,
+sign-out and access-token validation, where no tenant context exists yet. It lives in
+`app/services/auth.py` and `app/api/deps.py:get_principal`.
+
+**Database roles in production.** Run migrations and the API as a _non-superuser_ role that owns
+the tables (so the system path works). Migration `0002` grants that role membership in
+`nexus_app`. Never use a superuser or a `BYPASSRLS` role for the API.
+
+### Audit logging (Task 002)
+
+`audit_logs` records `auth.registered`, `auth.login`, `auth.login_failed`, `auth.logout`,
+`auth.refresh_token_reuse_detected`, `organization.created` and `organization.updated`, with actor,
+IP, user agent and request ID. Entries are written in the same transaction as the action, so an
+action can't commit without its audit entry. Organization admins can read their organization's
+entries in **Governance → Audit Logs**.
+
+### Platform (Task 001)
+
+| Control                        | Where                                                                                                                                                                                         |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No secrets in frontend code    | Browser calls a same-origin proxy; `API_INTERNAL_URL` is server-only                                                                                                                          |
+| Proxy allowlists               | `apps/web/src/app/api/v1/[...path]/route.ts`: explicit request/response header allowlists; only `nexus_access`/`nexus_refresh` cookies forwarded; traversal and unsafe path segments rejected |
+| Security headers               | `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`                                                                                                                   |
+| No internals in errors         | Generic 500 envelope; health failures report exception type only                                                                                                                              |
+| Log-injection-safe request IDs | Caller IDs accepted only if `[A-Za-z0-9._-]{8,128}`                                                                                                                                           |
+| CORS allowlist                 | `CORS_ALLOWED_ORIGINS`                                                                                                                                                                        |
+| API docs off in production     | `/api/docs` and OpenAPI return 404 when `ENVIRONMENT=production`                                                                                                                              |
+| Local ports bound to loopback  | Compose publishes services on `127.0.0.1` only                                                                                                                                                |
+| Non-root containers            | API and web images run as an unprivileged `nexus` user                                                                                                                                        |
+
+## Planned
+
+- Email verification, password reset, invitations, MFA, SSO (Phases 1 and 5)
+- Approval gateway: Level 0/1/2 action policy; Level 2 needs explicit approval bound to a SHA-256
+  hash of the canonical payload, with expiry and idempotent execution (Phase 1)
+- Tool allowlists, execution timeouts and token budgets per agent (Phases 1–2)
+- Prompt-injection defences: retrieved documents, pages and emails are untrusted data and can never
+  change policies or tool permissions (Phase 1 onward)
+- Encrypted integration credentials (envelope encryption) and key rotation (Phase 4)
+- General API rate limiting beyond authentication (Phase 2)
+- JWT signing-key rotation (multiple active keys with `kid`) (Phase 5)
+- Secure uploads: type sniffing, size limits, isolated storage (Phase 3)
+- Backup and recovery: managed PostgreSQL PITR and documented restore drills (Phase 5)
 
 ## Reporting
 

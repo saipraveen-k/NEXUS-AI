@@ -53,11 +53,35 @@ Browser ──► Next.js (apps/web) ──/api/v1 proxy──► FastAPI (apps/
   explanation. Planned modules render `ModulePage`, which describes the module and never shows
   sample data.
 
-## Data and tenancy (planned in upcoming Phase 1 tasks)
+## Identity and tenancy (implemented in Task 002)
 
-- UUID primary keys (`gen_random_uuid()` from pgcrypto, enabled in migration `0001`).
-- Every tenant-owned table has `organization_id`, with PostgreSQL **Row-Level Security** policies
-  keyed on a per-transaction setting (`SET LOCAL app.current_org_id`).
-- The application connects as a **non-superuser role** so RLS is enforced. Superuser is used for
-  migrations only.
-- JSONB for agent configurations and execution payloads; pgvector for document embeddings.
+- **Entities:** `users`, `organizations`, `memberships` (role enum `owner|admin|member|viewer`),
+  `auth_sessions`, `auth_refresh_tokens`, `audit_logs`. UUID primary keys
+  (`gen_random_uuid()`), timestamps, deterministic constraint names.
+- **Two session kinds** (`app/db/session.py`):
+  - _Tenant sessions_ switch to the `nexus_app` role with `SET LOCAL ROLE` and set `app.user_id` /
+    `app.org_id` on **every** transaction begin (SQLAlchemy `after_begin` hook). RLS policies
+    decide visibility. All request handlers use these.
+  - _System sessions_ bypass RLS and are used only by authentication.
+- **Request pipeline** (`app/api/deps.py`): `get_principal` (JWT plus live session) →
+  `get_org_context` (membership, 404 for non-members) → `require_role` → tenant session.
+- **Writes and audit:** audit entries are added in the same transaction as the action they record.
+- **Models avoid `RETURNING`:** every server-defaulted column also has a Python default.
+  `RETURNING` is checked against SELECT policies, which may not yet see a row inserted in the same
+  statement.
+- **Future tenant tables** (agents, tasks, knowledge…) carry `organization_id` and a policy of the
+  form `organization_id = app_current_org_id() AND organization_id IN (SELECT app_user_org_ids())`.
+
+Database roles: migrations and the API connect as a non-superuser **owner** role (granted
+`nexus_app`). The application never connects as a superuser or a `BYPASSRLS` role in production.
+
+## Web authentication flow
+
+```
+browser ──cookies──► Next.js ──► src/proxy.ts       no cookies → /sign-in; expired access → silent refresh
+                            ├──► (app)/layout.tsx   GET /users/me (authoritative) → SessionProvider
+                            └──► /api/v1/* proxy    forwards nexus_* cookies, Origin, X-Organization-ID
+```
+
+The active organization is a non-sensitive preference cookie (`nexus_org`). The API re-checks
+membership on every request, so a tampered value only produces 404s.

@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Turbo task bridge for the Python API. All commands run through uv.",
   "scripts": {
-    "dev": "uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000",
+    "dev": "uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000 --loop app.core.eventloop:new_selector_loop",
     "lint": "uv run ruff check . && uv run ruff format --check .",
     "format": "uv run ruff check --fix . && uv run ruff format .",
     "typecheck": "uv run mypy",

@@ -1,9 +1,18 @@
 import type { Metadata } from "next";
 
-import { ModulePage } from "@/components/modules/module-page";
+import { AuditLogView } from "@/components/modules/audit-log-view";
+import { PageHeader } from "@/components/modules/page-header";
+import { findNavItem } from "@/config/navigation";
 
-export const metadata: Metadata = { title: "Audit Logs" };
+const item = findNavItem("audit-logs");
+
+export const metadata: Metadata = { title: item.title };
 
 export default function Page() {
-  return <ModulePage id="audit-logs" />;
+  return (
+    <>
+      <PageHeader title={item.title} description={item.description} />
+      <AuditLogView />
+    </>
+  );
 }

@@ -333,8 +333,9 @@ export const NAVIGATION: NavGroup[] = [
         title: "Audit Logs",
         href: "/audit-logs",
         icon: ScrollText,
-        description: "Immutable record of every consequential action, by people and agents.",
-        availability: "planned",
+        description:
+          "Immutable record of consequential actions in this organization, by people and agents.",
+        availability: "available",
         phase: 1,
         capabilities: [
           "Who did what, when, and on whose authority",
@@ -389,8 +390,8 @@ export const NAVIGATION: NavGroup[] = [
         title: "Team Members",
         href: "/settings/members",
         icon: Users,
-        description: "Invite teammates and manage their access to your organization.",
-        availability: "planned",
+        description: "People in this organization and their roles.",
+        availability: "available",
         phase: 1,
         capabilities: ["Invitations", "Membership management", "Role assignment"],
         requires: ["Authentication", "Organization"],
@@ -411,8 +412,8 @@ export const NAVIGATION: NavGroup[] = [
         title: "Organization Settings",
         href: "/settings/organization",
         icon: Building2,
-        description: "Organization profile, action-level policies and data settings.",
-        availability: "planned",
+        description: "Organization profile and identifiers.",
+        availability: "available",
         phase: 1,
         capabilities: [
           "Organization profile",

@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings
 from app.core.middleware import resolve_request_id
 from app.main import create_app
-from tests.conftest import unit_settings
+from tests.conftest import make_client, unit_settings
 
 
 def test_unknown_route_uses_error_envelope(client: TestClient) -> None:
@@ -23,7 +23,7 @@ def test_unhandled_exception_returns_generic_500_without_internals() -> None:
     async def boom() -> None:
         raise RuntimeError("secret internal detail")
 
-    with TestClient(app, raise_server_exceptions=False) as client:
+    with make_client(app, raise_server_exceptions=False) as client:
         response = client.get("/boom")
 
     assert response.status_code == 500
@@ -61,7 +61,7 @@ def test_cors_allows_configured_origin_only(client: TestClient) -> None:
 
 def test_docs_disabled_in_production() -> None:
     app = create_app(unit_settings(environment="production"))
-    with TestClient(app) as client:
+    with make_client(app) as client:
         assert client.get("/api/docs").status_code == 404
         assert client.get("/api/v1/openapi.json").status_code == 404
 
