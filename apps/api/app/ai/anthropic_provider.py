@@ -23,8 +23,10 @@ from app.ai.provider import (
     ProviderError,
     ProviderNotConfiguredError,
     ProviderStatus,
+    ServerToolUse,
     StopReason,
     TokenUsage,
+    ToolUse,
 )
 from app.core.errors import RateLimitedError
 from app.core.logging import get_logger
@@ -83,9 +85,11 @@ class AnthropicProvider:
             "model": model.id,
             "max_tokens": request.max_output_tokens,
             "system": request.system,
-            "messages": [{"role": m.role, "content": m.content} for m in request.messages],
+            "messages": request.messages,
             "output_config": {"effort": request.effort},
         }
+        if request.tools:
+            params["tools"] = request.tools
         if model.supports_temperature and request.temperature is not None:
             params["temperature"] = request.temperature
         if model.supports_refusal_fallback:
@@ -185,4 +189,15 @@ def _to_result(response: Any) -> GenerationResult:
         refusal_category=refusal_category,
         provider_request_id=getattr(response, "_request_id", None),
         warnings=warnings,
+        tool_uses=[
+            ToolUse(id=b.id, name=b.name, input=dict(b.input or {}))
+            for b in response.content
+            if b.type == "tool_use"
+        ],
+        server_tool_uses=[
+            ServerToolUse(name=b.name, input=dict(b.input or {}))
+            for b in response.content
+            if b.type == "server_tool_use"
+        ],
+        content=list(response.content),
     )

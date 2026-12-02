@@ -17,11 +17,11 @@ from app.ai.anthropic_provider import NOT_CONFIGURED_MESSAGE
 from app.ai.catalog import estimate_cost_usd, get_model
 from app.ai.prompts import build_system_prompt
 from app.ai.provider import (
-    ChatMessage,
     GenerationRequest,
     ModelProvider,
     ProviderError,
     ProviderNotConfiguredError,
+    user_text,
 )
 from app.api.deps import (
     FactoryDep,
@@ -219,7 +219,7 @@ async def test_agent(
             agent_name=runnable.agent.name,
             instructions=version.instructions,
         ),
-        messages=[ChatMessage(role="user", content=body.input)],
+        messages=[user_text(body.input)],
         max_output_tokens=limits.max_output_tokens,
         effort=version.effort,  # type: ignore[arg-type]  # validated on write
         temperature=version.temperature,

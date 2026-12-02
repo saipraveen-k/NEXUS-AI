@@ -63,13 +63,22 @@ class ToolSpec:
             return dict(self.server_definition)
         assert self.input_model is not None  # noqa: S101
         schema = self.input_model.model_json_schema()
-        schema.setdefault("additionalProperties", False)
+        schema.pop("title", None)
+        # Strict tool use requires a closed schema with an explicit required list.
+        schema["additionalProperties"] = False
+        schema.setdefault("properties", {})
+        schema["required"] = list(schema["properties"])
         return {
-            "name": self.name.replace(".", "__"),
+            "name": provider_tool_name(self.name),
             "description": self.description,
             "input_schema": schema,
             "strict": True,
         }
+
+
+def provider_tool_name(name: str) -> str:
+    """Tool names sent to providers cannot contain dots."""
+    return name.replace(".", "__")
 
 
 class ToolRegistry:
@@ -94,3 +103,9 @@ class ToolRegistry:
 
     def names(self) -> set[str]:
         return set(self._tools)
+
+    def by_provider_name(self, provider_name: str) -> ToolSpec | None:
+        return next(
+            (t for t in self._tools.values() if provider_tool_name(t.name) == provider_name),
+            None,
+        )

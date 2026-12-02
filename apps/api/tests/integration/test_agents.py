@@ -150,7 +150,7 @@ def test_test_run_calls_provider_with_platform_rules_and_records_usage(
     assert sent.effort == "high"
     assert "untrusted data" in sent.system  # platform rules always first
     assert 'for the organization "Acme"' in sent.system
-    assert sent.messages[0].content == "Summarise our position."
+    assert sent.messages[0]["content"] == "Summarise our position."
 
     usage = db.execute("SELECT source, input_tokens, output_tokens FROM usage_records").fetchall()
     assert usage == [("agent_test_run", 1200, 80)]

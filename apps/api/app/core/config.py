@@ -72,6 +72,12 @@ class Settings(BaseSettings):
     ai_request_timeout_seconds: float = Field(default=120, gt=0, le=900)
     agent_test_runs_per_hour: int = Field(default=30, ge=1)
 
+    # --- Task execution ----------------------------------------------------
+    tasks_per_hour: int = Field(default=60, ge=1, description="Per organization.")
+    worker_concurrency: int = Field(default=2, ge=1, le=32)
+    worker_poll_interval_seconds: float = Field(default=1.0, gt=0, le=30)
+    task_lease_seconds: int = Field(default=120, ge=30, le=3600)
+
     @field_validator("database_url")
     @classmethod
     def _require_postgres(cls, value: str) -> str:

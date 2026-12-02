@@ -15,10 +15,10 @@ from anthropic import DefaultAsyncHttpxClient
 
 from app.ai.anthropic_provider import FALLBACK_BETA, AnthropicProvider
 from app.ai.provider import (
-    ChatMessage,
     GenerationRequest,
     ProviderError,
     ProviderNotConfiguredError,
+    user_text,
 )
 from app.core.errors import RateLimitedError
 
@@ -64,7 +64,7 @@ def _request(model_id: str = "claude-opus-5-5", **overrides: Any) -> GenerationR
     params: dict[str, Any] = {
         "model_id": model_id,
         "system": "SYSTEM PROMPT",
-        "messages": [ChatMessage(role="user", content="Hi")],
+        "messages": [user_text("Hi")],
         "max_output_tokens": 2000,
         "effort": "high",
     }
