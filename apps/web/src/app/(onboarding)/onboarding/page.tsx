@@ -51,7 +51,7 @@ export default async function OnboardingPage({
 
         <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-fg-muted">
           <ShieldCheck className="size-3.5" aria-hidden />
-          You&apos;ll be the owner. Invite teammates once invitations are available.
+          You&apos;ll be the owner. Invite teammates from Settings → Members.
         </p>
         {addingAnother ? (
           <p className="mt-6 text-center text-[13px]">

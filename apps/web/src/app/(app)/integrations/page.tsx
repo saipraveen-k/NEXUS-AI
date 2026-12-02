@@ -1,9 +1,18 @@
 import type { Metadata } from "next";
 
-import { ModulePage } from "@/components/modules/module-page";
+import { ConnectedAppsView } from "@/components/integrations/integrations-view";
+import { PageHeader } from "@/components/modules/page-header";
+import { findNavItem } from "@/config/navigation";
 
-export const metadata: Metadata = { title: "Connected Apps" };
+const item = findNavItem("connected-apps");
+
+export const metadata: Metadata = { title: item.title };
 
 export default function Page() {
-  return <ModulePage id="connected-apps" />;
+  return (
+    <>
+      <PageHeader title={item.title} description={item.description} />
+      <ConnectedAppsView />
+    </>
+  );
 }

@@ -1,6 +1,18 @@
 from fastapi import APIRouter
 
-from app.api.v1.routes import agents, ai, audit_logs, auth, health, organizations, tasks, users
+from app.api.v1.routes import (
+    agents,
+    ai,
+    approvals,
+    audit_logs,
+    auth,
+    health,
+    integrations,
+    organizations,
+    tasks,
+    team,
+    users,
+)
 
 API_V1_PREFIX = "/api/v1"
 
@@ -13,3 +25,6 @@ api_router.include_router(audit_logs.router)
 api_router.include_router(ai.router)
 api_router.include_router(agents.router)
 api_router.include_router(tasks.router)
+api_router.include_router(approvals.router)
+api_router.include_router(integrations.router)
+api_router.include_router(team.router)

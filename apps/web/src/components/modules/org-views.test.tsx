@@ -8,7 +8,11 @@ import { type ActiveOrganization, SessionProvider } from "@/components/providers
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 import { AuditLogView, describeAuditEntry } from "./audit-log-view";
-import { MembersView } from "./members-view";
+import { assignableRoles, MembersView } from "./members-view";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
+}));
 
 const ORG_ID = "0b5d3c2a-1f4e-4a6b-8c9d-2e3f4a5b6c7d";
 const USER: UserMe = {
@@ -31,35 +35,68 @@ function renderInSession(ui: ReactNode, role: ActiveOrganization["role"] = "owne
   );
 }
 
-describe("MembersView", () => {
-  it("lists members from the API and marks the current user", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      Response.json([
-        {
-          user_id: USER.id,
-          email: USER.email,
-          full_name: USER.full_name,
-          role: "owner",
-          joined_at: "2026-12-02T09:00:00Z",
-        },
-        {
-          user_id: "11111111-2222-4333-8444-555555555555",
-          email: "grace@example.com",
-          full_name: "Grace Hopper",
-          role: "member",
-          joined_at: "2026-12-02T10:00:00Z",
-        },
-      ]),
-    );
+const MEMBERS = [
+  {
+    user_id: USER.id,
+    email: USER.email,
+    full_name: USER.full_name,
+    role: "owner",
+    joined_at: "2026-12-02T09:00:00Z",
+  },
+  {
+    user_id: "11111111-2222-4333-8444-555555555555",
+    email: "grace@example.com",
+    full_name: "Grace Hopper",
+    role: "member",
+    joined_at: "2026-12-02T10:00:00Z",
+  },
+];
 
+function mockTeamApi() {
+  return vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+    const url = String(input);
+    if (url.endsWith("/members")) return Promise.resolve(Response.json(MEMBERS));
+    if (url.endsWith("/invitations")) return Promise.resolve(Response.json([]));
+    return Promise.resolve(Response.json({}, { status: 404 }));
+  });
+}
+
+describe("MembersView", () => {
+  it("lets owners invite and manage roles", async () => {
+    const fetchSpy = mockTeamApi();
     renderInSession(<MembersView />);
 
     expect(await screen.findByText("Grace Hopper")).toBeInTheDocument();
     expect(screen.getByText("You")).toBeInTheDocument();
     expect(screen.getByText("2 people in Acme")).toBeInTheDocument();
-    expect(fetchSpy.mock.calls[0]?.[0]).toBe(`/api/v1/organizations/${ORG_ID}/members`);
-    // Invitations are not implemented: the button must not pretend otherwise.
-    expect(screen.getByRole("button", { name: /invite/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /create link/i })).toBeEnabled();
+    expect(screen.getByRole("combobox", { name: "Role for Grace Hopper" })).toHaveValue("member");
+    // You cannot change your own role from here.
+    expect(screen.queryByRole("combobox", { name: "Role for Ada Lovelace" })).toBeNull();
+    const urls = fetchSpy.mock.calls.map((call) => String(call[0]));
+    expect(urls).toContain(`/api/v1/organizations/${ORG_ID}/members`);
+    expect(urls).toContain(`/api/v1/organizations/${ORG_ID}/invitations`);
+  });
+
+  it("shows members read-only and never requests invitations", async () => {
+    const fetchSpy = mockTeamApi();
+    renderInSession(<MembersView />, "member");
+
+    expect(await screen.findByText("Grace Hopper")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /create link/i })).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(fetchSpy.mock.calls.map((call) => String(call[0]))).not.toContain(
+      `/api/v1/organizations/${ORG_ID}/invitations`,
+    );
+  });
+});
+
+describe("assignableRoles", () => {
+  it("mirrors the API's owner protections", () => {
+    expect(assignableRoles("owner", "owner")).toEqual(["owner", "admin", "member", "viewer"]);
+    expect(assignableRoles("admin", "member")).toEqual(["admin", "member", "viewer"]);
+    expect(assignableRoles("admin", "owner")).toEqual([]);
+    expect(assignableRoles("member", "viewer")).toEqual([]);
   });
 });
 

@@ -82,7 +82,14 @@ export function SignInForm() {
       </form>
       <p className="mt-6 text-center text-[13px] text-fg-secondary">
         New to NEXUS AI?{" "}
-        <Link href="/sign-up" className="font-medium text-accent hover:underline">
+        <Link
+          href={
+            searchParams.get("next")
+              ? `/sign-up?next=${encodeURIComponent(searchParams.get("next") ?? "")}`
+              : "/sign-up"
+          }
+          className="font-medium text-accent hover:underline"
+        >
           Create an account
         </Link>
       </p>

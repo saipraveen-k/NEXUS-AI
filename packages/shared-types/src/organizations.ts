@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { membershipRoleSchema } from "./auth";
+import { organizationPolicySchema } from "./governance";
 
 /** Mirrors apps/api/app/schemas/organizations.py and audit.py. */
 
@@ -8,6 +9,7 @@ export const organizationSchema = z.object({
   id: z.uuid(),
   name: z.string(),
   slug: z.string(),
+  settings: organizationPolicySchema,
   created_at: z.iso.datetime({ offset: true }),
   updated_at: z.iso.datetime({ offset: true }),
   role: membershipRoleSchema,

@@ -55,6 +55,10 @@ def unit_settings(**overrides: object) -> Settings:
         "cors_allowed_origins": WEB_ORIGIN,
         "health_check_timeout_seconds": 0.5,
         "jwt_secret": TEST_JWT_SECRET,
+        # Pin values the developer's .env may set, so unit tests never depend on it.
+        "credentials_encryption_key": "dGVzdC1vbmx5LWNyZWRlbnRpYWxzLWtleS0zMmJ5dGU=",
+        "allow_private_webhook_targets": False,
+        "anthropic_api_key": None,
     }
     values.update(overrides)
     return Settings.model_validate(values)
@@ -105,6 +109,12 @@ def integration_settings(**overrides: object) -> Settings:
 
 
 TABLES_TO_TRUNCATE = (
+    "workflow_runs",
+    "workflows",
+    "invitations",
+    "approvals",
+    "drafts",
+    "webhook_endpoints",
     "run_events",
     "tool_calls",
     "agent_runs",

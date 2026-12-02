@@ -1,9 +1,12 @@
-import { Activity, CheckCircle2, Lightbulb, LineChart, ShieldCheck, Sparkles } from "lucide-react";
+import { Activity, Lightbulb, LineChart, Sparkles } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 import { ActiveAgentsTile } from "@/components/dashboard/active-agents-tile";
-import { MetricTile } from "@/components/dashboard/metric-tile";
+import {
+  PendingApprovalsCard,
+  PendingApprovalsTile,
+} from "@/components/dashboard/pending-approvals";
 import { PlatformStatus } from "@/components/dashboard/platform-status";
 import { SetupChecklist } from "@/components/dashboard/setup-checklist";
 import { TaskComposer } from "@/components/dashboard/task-composer";
@@ -38,12 +41,7 @@ export default function OverviewPage() {
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <ActiveAgentsTile />
           <TaskCountTiles />
-          <MetricTile
-            label="Pending approvals"
-            icon={ShieldCheck}
-            value={null}
-            caption="Approval gateway not active"
-          />
+          <PendingApprovalsTile />
         </div>
 
         <div className="grid gap-4 lg:grid-cols-3">
@@ -94,20 +92,7 @@ export default function OverviewPage() {
         </div>
 
         <div className="grid gap-4 lg:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>Pending approvals</CardTitle>
-              <Button variant="ghost" size="sm" asChild>
-                <Link href="/approvals">Open inbox</Link>
-              </Button>
-            </CardHeader>
-            <EmptyState
-              size="sm"
-              icon={CheckCircle2}
-              title="Nothing awaiting review"
-              description="External or sensitive actions — sending email, publishing, payments — always wait here for your explicit approval."
-            />
-          </Card>
+          <PendingApprovalsCard />
 
           <Card>
             <CardHeader>

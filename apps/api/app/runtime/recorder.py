@@ -6,7 +6,7 @@ immediately, which lets the UI follow progress live.
 """
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select, update
@@ -15,7 +15,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.ai.provider import TokenUsage
 from app.db.session import tenant_session
 from app.models.agent import UsageRecord
+from app.models.governance import Approval, ApprovalStatus
 from app.models.task import AgentRun, RunEvent, RunStatus, ToolCall
+from app.services.approvals import payload_hash
 
 
 def _now() -> datetime:
@@ -197,3 +199,39 @@ class Recorder:
             session.add(call)
             await session.commit()
         return call.id
+
+    async def create_approval(
+        self,
+        *,
+        run_id: uuid.UUID,
+        agent_id: uuid.UUID,
+        agent_name: str,
+        tool_name: str,
+        level: int,
+        title: str,
+        context: str | None,
+        payload: dict[str, Any],
+        ttl_hours: int,
+    ) -> uuid.UUID:
+        approval = Approval(
+            id=uuid.uuid4(),
+            organization_id=self.organization_id,
+            task_id=self.task_id,
+            run_id=run_id,
+            requested_by_user_id=self.user_id,
+            agent_id=agent_id,
+            agent_name=agent_name,
+            tool_name=tool_name,
+            level=level,
+            risk="high" if level >= 2 else "medium",
+            title=_clip(title, 300),
+            context=context,
+            payload=payload,
+            payload_hash=payload_hash(tool_name, payload),
+            status=ApprovalStatus.PENDING,
+            expires_at=_now() + timedelta(hours=ttl_hours),
+        )
+        async with self.session() as session:
+            session.add(approval)
+            await session.commit()
+        return approval.id

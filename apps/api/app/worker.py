@@ -28,6 +28,7 @@ from app.ai.provider import ModelProvider
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, get_logger
 from app.db.session import create_engine, create_session_factory, system_session
+from app.models.governance import Approval, ApprovalStatus
 from app.models.task import Task, TaskStatus
 from app.runtime.executor import execute_task
 from app.tools.builtin import TOOLS
@@ -47,7 +48,9 @@ class Worker:
         lease_seconds: int = 120,
         poll_interval: float = 1.0,
         worker_id: str | None = None,
+        settings: Settings | None = None,
     ) -> None:
+        self.settings = settings
         self.factory = factory
         self.provider = provider
         self.registry = registry
@@ -105,6 +108,14 @@ class Worker:
                 .returning(Task.id)
             )
             reaped = list(result.scalars())
+            await session.execute(
+                update(Approval)
+                .where(
+                    Approval.status == ApprovalStatus.PENDING,
+                    Approval.expires_at < datetime.now(UTC),
+                )
+                .values(status=ApprovalStatus.EXPIRED, updated_at=datetime.now(UTC))
+            )
             await session.commit()
         if reaped:
             logger.warning("worker.leases_reaped", count=len(reaped))
@@ -127,7 +138,11 @@ class Worker:
         renewer = asyncio.create_task(self._renew_lease(task_id))
         try:
             status = await execute_task(
-                task_id, factory=self.factory, provider=self.provider, registry=self.registry
+                task_id,
+                factory=self.factory,
+                provider=self.provider,
+                registry=self.registry,
+                settings=self.settings,
             )
         finally:
             renewer.cancel()
@@ -197,6 +212,7 @@ async def _main(settings: Settings) -> None:
         concurrency=settings.worker_concurrency,
         lease_seconds=settings.task_lease_seconds,
         poll_interval=settings.worker_poll_interval_seconds,
+        settings=settings,
     )
     loop = asyncio.get_running_loop()
     # Windows has no loop signal handlers; there, Ctrl+C raises KeyboardInterrupt instead.

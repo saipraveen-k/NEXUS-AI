@@ -15,10 +15,13 @@ import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from enum import IntEnum
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
+
+if TYPE_CHECKING:
+    from app.core.config import Settings
 
 
 class ActionLevel(IntEnum):
@@ -37,6 +40,11 @@ class ToolContext:
     session: AsyncSession
     organization_id: uuid.UUID
     user_id: uuid.UUID
+    settings: "Settings | None" = None
+    # Set when executing an approved action: receivers use it to de-duplicate.
+    idempotency_key: str | None = None
+    task_id: uuid.UUID | None = None
+    agent_name: str | None = None
 
 
 ToolHandler = Callable[[ToolContext, Any], Awaitable[dict[str, Any]]]
@@ -55,6 +63,8 @@ class ToolSpec:
     handler: ToolHandler | None = None
     # Server tools: the provider-side tool definition (executed by the model provider).
     server_definition: dict[str, Any] | None = None
+    # One-line, human-readable description of a call, shown to approvers.
+    summarize: Callable[[Any], str] | None = None
 
     def provider_definition(self) -> dict[str, Any]:
         """Definition sent to the model provider."""

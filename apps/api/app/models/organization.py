@@ -1,7 +1,9 @@
 import enum
 import uuid
+from typing import Any
 
 from sqlalchemy import Enum, ForeignKey, String, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -42,6 +44,8 @@ class Organization(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )
+    # Organization policy, e.g. {"auto_execute_level_1": false, "approval_ttl_hours": 24}.
+    settings: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
 
 
 class Membership(UUIDPrimaryKeyMixin, TimestampMixin, Base):

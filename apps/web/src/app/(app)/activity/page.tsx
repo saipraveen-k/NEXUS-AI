@@ -1,9 +1,18 @@
 import type { Metadata } from "next";
 
-import { ModulePage } from "@/components/modules/module-page";
+import { ActivityView } from "@/components/insights/activity-view";
+import { PageHeader } from "@/components/modules/page-header";
+import { findNavItem } from "@/config/navigation";
 
-export const metadata: Metadata = { title: "Agent Activity" };
+const item = findNavItem("activity");
+
+export const metadata: Metadata = { title: item.title };
 
 export default function Page() {
-  return <ModulePage id="activity" />;
+  return (
+    <>
+      <PageHeader title={item.title} description={item.description} />
+      <ActivityView />
+    </>
+  );
 }

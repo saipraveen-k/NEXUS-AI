@@ -302,7 +302,7 @@ export const NAVIGATION: NavGroup[] = [
         icon: CheckCircle2,
         description:
           "Review the exact payload of every external or sensitive action before it runs.",
-        availability: "planned",
+        availability: "available",
         phase: 1,
         capabilities: [
           "Inbox of pending Level 2 actions with risk classification",
@@ -318,7 +318,7 @@ export const NAVIGATION: NavGroup[] = [
         icon: Activity,
         description:
           "Execution timelines, handoffs, tool calls, tokens and errors — in plain language.",
-        availability: "planned",
+        availability: "available",
         phase: 2,
         capabilities: [
           "Run timelines with agent handoffs",
@@ -356,7 +356,7 @@ export const NAVIGATION: NavGroup[] = [
         href: "/integrations",
         icon: Plug,
         description: "Tools your organization has connected, with their scopes and health.",
-        availability: "planned",
+        availability: "available",
         phase: 4,
         capabilities: [
           "Connection status and granted scopes",
@@ -371,7 +371,7 @@ export const NAVIGATION: NavGroup[] = [
         href: "/integrations/marketplace",
         icon: Blocks,
         description: "Google Workspace, Slack, Microsoft 365, WhatsApp Business, CRMs and more.",
-        availability: "planned",
+        availability: "available",
         phase: 4,
         capabilities: [
           "Browse available integrations",
@@ -402,7 +402,7 @@ export const NAVIGATION: NavGroup[] = [
         href: "/settings/roles",
         icon: KeyRound,
         description: "Role-based access control for people and agents.",
-        availability: "planned",
+        availability: "available",
         phase: 1,
         capabilities: ["Built-in roles", "Permission matrix", "Approval authority"],
         requires: ["Authentication", "RBAC"],
@@ -427,10 +427,14 @@ export const NAVIGATION: NavGroup[] = [
         title: "Billing & Usage",
         href: "/settings/billing",
         icon: CreditCard,
-        description: "Plan, model usage and token consumption.",
-        availability: "planned",
+        description: "Model usage, token consumption and estimated cost.",
+        availability: "available",
         phase: 5,
-        capabilities: ["Usage accounting per agent and model", "Plans and limits", "Invoices"],
+        capabilities: [
+          "Usage accounting per model and source",
+          "Estimated cost at list price",
+          "Plans and invoicing (not connected)",
+        ],
         requires: ["Usage accounting", "Billing provider"],
       },
     ],

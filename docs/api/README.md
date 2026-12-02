@@ -122,7 +122,33 @@ Event types: `task.started`, `run.started`, `model.turn`, `model.fallback`, `too
 
 TypeScript mirrors of these schemas live in `packages/shared-types/src/`.
 
+## Approvals and integrations
+
+`/approvals` (list, counts, get, approve with the reviewed `payload_hash`, reject) and
+`/integrations` (catalog with honest connection status, webhook endpoints, drafts). See
+`docs/security/README.md` for the approval gateway's guarantees.
+
+## Team
+
+| Method & path                                            | Who                   | Result                                                                                                                                    |
+| -------------------------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /organizations/{id}/invitations` `{email, role}`   | Admin                 | **201** with `invite_url`, returned once (only a SHA-256 of the token is stored). `owner` cannot be invited; **409** if already a member. |
+| `GET /organizations/{id}/invitations`                    | Admin                 | Invitations with status `pending`, `accepted`, `revoked` or `expired` (never the link)                                                    |
+| `DELETE /organizations/{id}/invitations/{invitation_id}` | Admin                 | Revokes a pending invitation                                                                                                              |
+| `POST /invitations/preview` `{token}`                    | Signed in             | Organization, role, invited email and whether it matches the signed-in user                                                               |
+| `POST /invitations/accept` `{token}`                     | Signed in, same email | Joins the organization. Single use; expires after 7 days. **403** for another email, **404** if invalid/used/expired.                     |
+| `PATCH /organizations/{id}/members/{user_id}` `{role}`   | Admin                 | Changes a role. Only owners grant or remove `owner`; the last owner cannot step down (**409**).                                           |
+| `DELETE /organizations/{id}/members/{user_id}`           | Admin, or self        | Removes a member, or leaves. The last owner cannot leave (**409**).                                                                       |
+
+## Insights
+
+Organization-scoped with `X-Organization-ID`. Computed in SQL from recorded rows.
+
+| Method & path                   | Result                                                                                                         |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `GET /activity/stats?days=1-90` | Run counts by status, success rate, average duration and tokens, overall and per agent                         |
+| `GET /usage?days=1-365`         | Tokens by day (zero-filled), model and source, with **estimated** cost at catalog list prices (not an invoice) |
+
 ## Planned endpoint groups
 
-`/approvals`, `/knowledge`, `/integrations`, `/usage`, `/settings`,
-plus invitations and membership management.
+Workflows, knowledge, business intelligence modules, OAuth integrations, plans and billing.

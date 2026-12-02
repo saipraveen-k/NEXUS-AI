@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from app.models.organization import MembershipRole
 
@@ -33,12 +33,27 @@ class OrganizationUpdate(BaseModel):
     name: OrgName
 
 
+class OrganizationPolicy(BaseModel):
+    """Organization-wide agent action policy."""
+
+    auto_execute_level_1: bool = False
+    approval_ttl_hours: int = Field(default=24, ge=1, le=168)
+
+
+class OrganizationPolicyUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    auto_execute_level_1: bool | None = None
+    approval_ttl_hours: int | None = Field(default=None, ge=1, le=168)
+
+
 class OrganizationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
     name: str
     slug: str
+    settings: OrganizationPolicy = Field(default_factory=OrganizationPolicy)
     created_at: datetime
     updated_at: datetime
 

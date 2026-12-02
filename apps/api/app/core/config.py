@@ -29,6 +29,9 @@ def _env_files(api_root: Path) -> tuple[Path, ...]:
 
 Environment = Literal["development", "test", "staging", "production"]
 
+# The example key shipped in .env.example; rejected in staging/production.
+DEV_CREDENTIALS_KEY = "ZGV2LW9ubHktY3JlZGVudGlhbHMta2V5LTMyLWJ5dGU="
+
 # Markers that identify development placeholder secrets (see .env.example).
 _INSECURE_SECRET_MARKERS = ("dev-only", "change-me", "changeme", "insecure")
 
@@ -52,6 +55,10 @@ class Settings(BaseSettings):
     redis_url: str = Field(min_length=1)
 
     cors_allowed_origins: str = ""
+    # Public URL of the web app, used in links the API generates (invitations).
+    public_web_url: str = "http://localhost:3000"
+    # Public URL of this API, used in inbound webhook (workflow trigger) URLs.
+    public_api_url: str = "http://localhost:8000"
     health_check_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
 
     # --- Authentication -----------------------------------------------------
@@ -71,6 +78,15 @@ class Settings(BaseSettings):
     anthropic_base_url: str | None = None
     ai_request_timeout_seconds: float = Field(default=120, gt=0, le=900)
     agent_test_runs_per_hour: int = Field(default=30, ge=1)
+
+    # --- Credentials and integrations --------------------------------------
+    # Fernet key. Generate with:
+    #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    credentials_encryption_key: SecretStr | None = None
+    credentials_encryption_keys_old: str = ""
+    # Outbound webhooks to private/loopback addresses are blocked (SSRF) unless enabled for dev.
+    allow_private_webhook_targets: bool = False
+    webhook_timeout_seconds: float = Field(default=10, gt=0, le=60)
 
     # --- Task execution ----------------------------------------------------
     tasks_per_hour: int = Field(default=60, ge=1, description="Per organization.")
@@ -99,6 +115,12 @@ class Settings(BaseSettings):
             secret = self.jwt_secret.get_secret_value().lower()
             if any(marker in secret for marker in _INSECURE_SECRET_MARKERS):
                 raise ValueError("JWT_SECRET is a development placeholder; set a real secret")
+            if self.credentials_encryption_key is not None and (
+                self.credentials_encryption_key.get_secret_value() == DEV_CREDENTIALS_KEY
+            ):
+                raise ValueError("CREDENTIALS_ENCRYPTION_KEY is the development example key")
+            if self.allow_private_webhook_targets:
+                raise ValueError("ALLOW_PRIVATE_WEBHOOK_TARGETS must be false outside development")
         return self
 
     @property

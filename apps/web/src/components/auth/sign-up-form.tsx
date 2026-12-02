@@ -9,7 +9,7 @@ import {
 } from "@nexus/shared-types";
 import { Loader2 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { type Path, useForm } from "react-hook-form";
 
@@ -17,9 +17,12 @@ import { Button } from "@/components/ui/button";
 import { Field, fieldControlProps, FormAlert } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ApiError, apiRequest, fieldErrors } from "@/lib/api/client";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 
 export function SignUpForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const next = searchParams.get("next");
   const [formError, setFormError] = useState<string | null>(null);
   const {
     register,
@@ -40,8 +43,8 @@ export function SignUpForm() {
         schema: authResponseSchema,
         skipAuthRefresh: true,
       });
-      // New accounts have no organization yet.
-      router.replace("/onboarding");
+      // New accounts have no organization yet, unless they came from an invitation link.
+      router.replace(next ? safeRedirectPath(next) : "/onboarding");
       router.refresh();
     } catch (error) {
       const perField = fieldErrors(error);
@@ -108,7 +111,10 @@ export function SignUpForm() {
       </form>
       <p className="mt-6 text-center text-[13px] text-fg-secondary">
         Already have an account?{" "}
-        <Link href="/sign-in" className="font-medium text-accent hover:underline">
+        <Link
+          href={next ? `/sign-in?next=${encodeURIComponent(next)}` : "/sign-in"}
+          className="font-medium text-accent hover:underline"
+        >
           Sign in
         </Link>
       </p>

@@ -36,12 +36,14 @@ from app.ai.provider import (
     ToolUse,
     user_text,
 )
+from app.core.config import Settings
 from app.core.errors import AppError
 from app.core.logging import get_logger
 from app.models.agent import Agent, AgentVersion
 from app.models.task import RunStatus
 from app.runtime.recorder import Recorder
 from app.schemas.agents import AgentLimits
+from app.tools.builtin import ToolExecutionError
 from app.tools.policy import Decision, OrganizationActionPolicy, evaluate_tool_call
 from app.tools.registry import ToolContext, ToolRegistry
 
@@ -107,6 +109,9 @@ class ExecutionContext:
     user_id: uuid.UUID
     delegates: dict[str, AgentSpec]
     is_cancelled: Callable[[], Awaitable[bool]]
+    settings: Settings | None = None
+    task_title: str | None = None
+    approval_ttl_hours: int = 24
 
 
 @dataclass(frozen=True, slots=True)
@@ -420,30 +425,6 @@ async def _handle_tool_use(
         )
         return _tool_result(tool_use.id, f"Not permitted: {decision.reason}", is_error=True)
 
-    if decision.decision == Decision.REQUIRE_APPROVAL:
-        await ctx.recorder.tool_call(
-            run_id=run_id,
-            tool_name=tool_name,
-            level=level,
-            decision=decision.decision.value,
-            status="approval_required",
-            tool_input=tool_use.input,
-            error=decision.reason,
-            started_at=started,
-        )
-        await ctx.recorder.event(
-            "approval.required",
-            f"{title} needs human approval and was not performed.",
-            run_id=run_id,
-            data={"tool": tool_name, "level": level, "input": tool_use.input},
-        )
-        return _tool_result(
-            tool_use.id,
-            "This action requires human approval and was NOT performed. Tell the user what you "
-            "would do and that it needs their approval.",
-            is_error=True,
-        )
-
     assert tool is not None and tool.kind == "client" and tool.handler and tool.input_model  # noqa: S101,PT018
     try:
         args = tool.input_model.model_validate(tool_use.input)
@@ -453,7 +434,7 @@ async def _handle_tool_use(
             run_id=run_id,
             tool_name=tool_name,
             level=level,
-            decision="allow",
+            decision=decision.decision.value,
             status="failed",
             tool_input=tool_use.input,
             error=error,
@@ -461,12 +442,54 @@ async def _handle_tool_use(
         )
         return _tool_result(tool_use.id, error, is_error=True)
 
+    if decision.decision == Decision.REQUIRE_APPROVAL:
+        payload = args.model_dump(mode="json")
+        summary = tool.summarize(args) if tool.summarize else title
+        approval_id = await ctx.recorder.create_approval(
+            run_id=run_id,
+            agent_id=spec.agent_id,
+            agent_name=spec.name,
+            tool_name=tool_name,
+            level=level or 2,
+            title=summary,
+            context=ctx.task_title,
+            payload=payload,
+            ttl_hours=ctx.approval_ttl_hours,
+        )
+        await ctx.recorder.tool_call(
+            run_id=run_id,
+            tool_name=tool_name,
+            level=level,
+            decision=decision.decision.value,
+            status="approval_required",
+            tool_input=payload,
+            output={"approval_id": str(approval_id)},
+            error=decision.reason,
+            started_at=started,
+        )
+        await ctx.recorder.event(
+            "approval.required",
+            f"Approval requested: {summary}",
+            run_id=run_id,
+            data={"tool": tool_name, "level": level, "approval_id": str(approval_id)},
+        )
+        return _tool_result(
+            tool_use.id,
+            f"Submitted for human approval (request {approval_id}). It has NOT been performed "
+            "and will run only if a person approves it. Tell the user it is awaiting approval.",
+        )
+
     try:
         async with ctx.recorder.session() as session:
             output = await asyncio.wait_for(
                 tool.handler(
                     ToolContext(
-                        session=session, organization_id=ctx.organization_id, user_id=ctx.user_id
+                        session=session,
+                        organization_id=ctx.organization_id,
+                        user_id=ctx.user_id,
+                        settings=ctx.settings,
+                        task_id=ctx.recorder.task_id,
+                        agent_name=spec.name,
                     ),
                     args,
                 ),
@@ -474,11 +497,12 @@ async def _handle_tool_use(
             )
     except Exception as exc:
         logger.warning("runtime.tool_failed", tool=tool_name, error_type=type(exc).__name__)
-        error = (
-            "The tool failed to run."
-            if not isinstance(exc, TimeoutError)
-            else "The tool timed out."
-        )
+        if isinstance(exc, (ToolExecutionError, AppError)):
+            error = getattr(exc, "message", None) or str(exc)
+        elif isinstance(exc, TimeoutError):
+            error = "The tool timed out."
+        else:
+            error = "The tool failed to run."
         await ctx.recorder.tool_call(
             run_id=run_id,
             tool_name=tool_name,

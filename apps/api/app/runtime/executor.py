@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.templates import AgentType
 from app.ai.provider import Message, ModelProvider
+from app.core.config import Settings
 from app.core.logging import get_logger
 from app.db.session import system_session
 from app.models.agent import Agent, AgentStatus, AgentVersion
@@ -21,6 +22,7 @@ from app.runtime.engine import (
     run_agent,
 )
 from app.runtime.recorder import Recorder
+from app.schemas.organizations import OrganizationPolicy
 from app.tools.policy import OrganizationActionPolicy
 from app.tools.registry import ToolRegistry
 
@@ -66,6 +68,7 @@ async def execute_task(
     factory: async_sessionmaker[AsyncSession],
     provider: ModelProvider,
     registry: ToolRegistry,
+    settings: Settings | None = None,
 ) -> TaskStatus:
     async with system_session(factory) as session:
         task = await session.scalar(select(Task).where(Task.id == task_id))
@@ -77,9 +80,15 @@ async def execute_task(
     )
 
     async with recorder.session() as session:
-        org_name = await session.scalar(
-            select(Organization.name).where(Organization.id == task.organization_id)
-        )
+        org_row = (
+            await session.execute(
+                select(Organization.name, Organization.settings).where(
+                    Organization.id == task.organization_id
+                )
+            )
+        ).one_or_none()
+        org_name = org_row[0] if org_row else None
+        policy = OrganizationPolicy.model_validate((org_row[1] if org_row else None) or {})
         agent = (
             await session.scalar(select(Agent).where(Agent.id == task.agent_id))
             if task.agent_id
@@ -120,7 +129,10 @@ async def execute_task(
         provider=provider,
         registry=registry,
         recorder=recorder,
-        org_policy=OrganizationActionPolicy(),
+        org_policy=OrganizationActionPolicy(auto_execute_level_1=policy.auto_execute_level_1),
+        settings=settings,
+        task_title=task.title,
+        approval_ttl_hours=policy.approval_ttl_hours,
         organization_id=task.organization_id,
         organization_name=org_name or "",
         user_id=task.created_by_id,

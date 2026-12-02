@@ -19,9 +19,12 @@ from app.schemas.organizations import (
     MemberOut,
     OrganizationCreate,
     OrganizationOut,
+    OrganizationPolicy,
+    OrganizationPolicyUpdate,
     OrganizationUpdate,
     OrganizationWithRole,
 )
+from app.services import audit
 from app.services import organizations as org_service
 
 router = APIRouter(prefix="/organizations", tags=["organizations"])
@@ -112,3 +115,38 @@ async def list_members(org: PathOrgDep, factory: FactoryDep) -> list[MemberOut]:
         factory, user_id=org.principal.user_id, organization_id=org.organization_id
     ) as session:
         return await org_service.list_members(session, org.organization_id)
+
+
+@router.patch(
+    "/{organization_id}/settings",
+    response_model=OrganizationWithRole,
+    responses=error_responses(401, 403, 404),
+    summary="Change the organization's agent action policy (admin or owner)",
+)
+async def update_settings(
+    body: OrganizationPolicyUpdate, org: PathOrgDep, factory: FactoryDep, ctx: RequestContextDep
+) -> OrganizationWithRole:
+    if not org.role.at_least(MembershipRole.ADMIN):
+        raise ForbiddenError("Only admins and owners can change organization policy.")
+    async with tenant_session(
+        factory, user_id=org.principal.user_id, organization_id=org.organization_id
+    ) as session:
+        entity = await org_service.get_organization(session, org.organization_id)
+        current = OrganizationPolicy.model_validate(entity.settings or {})
+        updated = current.model_copy(update=body.model_dump(exclude_none=True))
+        if updated != current:
+            entity.settings = updated.model_dump()
+            audit.record(
+                session,
+                action="organization.policy_updated",
+                ctx=ctx,
+                actor_user_id=org.principal.user_id,
+                organization_id=org.organization_id,
+                resource_type="organization",
+                resource_id=org.organization_id,
+                details={"from": current.model_dump(), "to": updated.model_dump()},
+            )
+            await session.commit()
+    return OrganizationWithRole(
+        **OrganizationOut.model_validate(entity).model_dump(), role=org.role
+    )
