@@ -1,10 +1,8 @@
 import {
   Activity,
   CheckCircle2,
-  CircleCheckBig,
   Lightbulb,
   LineChart,
-  ListTodo,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
@@ -16,6 +14,7 @@ import { MetricTile } from "@/components/dashboard/metric-tile";
 import { PlatformStatus } from "@/components/dashboard/platform-status";
 import { SetupChecklist } from "@/components/dashboard/setup-checklist";
 import { TaskComposer } from "@/components/dashboard/task-composer";
+import { TaskCountTiles } from "@/components/dashboard/task-count-tiles";
 import { PageHeader } from "@/components/modules/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -45,18 +44,7 @@ export default function OverviewPage() {
 
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <ActiveAgentsTile />
-          <MetricTile
-            label="Running tasks"
-            icon={ListTodo}
-            value={null}
-            caption="No tasks submitted"
-          />
-          <MetricTile
-            label="Completed tasks"
-            icon={CircleCheckBig}
-            value={null}
-            caption="No task history"
-          />
+          <TaskCountTiles />
           <MetricTile
             label="Pending approvals"
             icon={ShieldCheck}

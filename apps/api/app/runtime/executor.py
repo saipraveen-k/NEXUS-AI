@@ -104,8 +104,11 @@ async def execute_task(
 
     if spec is None:
         await recorder.event("task.failed", "The selected agent is missing or disabled.")
-        return await _finalize(recorder, TaskStatus.FAILED, error=("agent_unavailable",
-                               "The selected agent is missing or disabled."))
+        return await _finalize(
+            recorder,
+            TaskStatus.FAILED,
+            error=("agent_unavailable", "The selected agent is missing or disabled."),
+        )
 
     async def is_cancelled() -> bool:
         async with recorder.session() as s:

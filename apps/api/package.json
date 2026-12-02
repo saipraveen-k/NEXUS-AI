@@ -9,6 +9,7 @@
     "format": "uv run ruff check --fix . && uv run ruff format .",
     "typecheck": "uv run mypy",
     "test": "uv run pytest",
+    "worker": "uv run python -m app.worker",
     "db:migrate": "uv run alembic upgrade head"
   }
 }

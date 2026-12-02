@@ -105,6 +105,10 @@ def integration_settings(**overrides: object) -> Settings:
 
 
 TABLES_TO_TRUNCATE = (
+    "run_events",
+    "tool_calls",
+    "agent_runs",
+    "tasks",
     "usage_records",
     "agent_versions",
     "agents",

@@ -13,13 +13,14 @@ Run with:  python -m app.worker   (or `pnpm --filter @nexus/api worker`)
 """
 
 import asyncio
+import contextlib
 import os
 import signal
 import socket
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select, text, update
+from sqlalchemy import text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.ai.anthropic_provider import AnthropicProvider
@@ -116,7 +117,9 @@ class Worker:
                 await session.execute(
                     update(Task)
                     .where(Task.id == task_id, Task.status == TaskStatus.RUNNING)
-                    .values(lease_expires_at=datetime.now(UTC) + timedelta(seconds=self.lease_seconds))
+                    .values(
+                        lease_expires_at=datetime.now(UTC) + timedelta(seconds=self.lease_seconds)
+                    )
                 )
                 await session.commit()
 
@@ -161,10 +164,8 @@ class Worker:
                 continue
             if task_id is None:
                 self._slots.release()
-                try:
+                with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(self._stopping.wait(), timeout=self.poll_interval)
-                except TimeoutError:
-                    pass
                 continue
             job = asyncio.create_task(self._run_slot(task_id))
             self._running.add(job)
@@ -198,11 +199,10 @@ async def _main(settings: Settings) -> None:
         poll_interval=settings.worker_poll_interval_seconds,
     )
     loop = asyncio.get_running_loop()
+    # Windows has no loop signal handlers; there, Ctrl+C raises KeyboardInterrupt instead.
     for sig in (signal.SIGINT, signal.SIGTERM):
-        try:
+        with contextlib.suppress(NotImplementedError):
             loop.add_signal_handler(sig, worker.stop)
-        except NotImplementedError:  # Windows: rely on KeyboardInterrupt
-            pass
     try:
         await worker.run_forever()
     finally:
@@ -222,5 +222,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
-__all__ = ["Worker", "main", "select"]

@@ -1,9 +1,21 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
-import { ModulePage } from "@/components/modules/module-page";
+import { PageHeader } from "@/components/modules/page-header";
+import { CommandCenter } from "@/components/tasks/command-center";
+import { findNavItem } from "@/config/navigation";
 
-export const metadata: Metadata = { title: "AI Command Center" };
+const item = findNavItem("command-center");
 
-export default function Page() {
-  return <ModulePage id="command-center" />;
+export const metadata: Metadata = { title: item.title };
+
+export default function CommandCenterPage() {
+  return (
+    <>
+      <PageHeader title={item.title} description={item.description} />
+      <Suspense>
+        <CommandCenter />
+      </Suspense>
+    </>
+  );
 }

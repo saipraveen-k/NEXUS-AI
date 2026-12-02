@@ -19,7 +19,7 @@ import asyncio
 import json
 import uuid
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
@@ -119,7 +119,12 @@ class RunOutcome:
 def _tool_result(tool_use_id: str, content: str, *, is_error: bool = False) -> dict[str, Any]:
     if len(content) > MAX_TOOL_RESULT_CHARS:
         content = content[:MAX_TOOL_RESULT_CHARS] + "\n[truncated]"
-    return {"type": "tool_result", "tool_use_id": tool_use_id, "content": content, "is_error": is_error}
+    return {
+        "type": "tool_result",
+        "tool_use_id": tool_use_id,
+        "content": content,
+        "is_error": is_error,
+    }
 
 
 def _delegate_tool(delegates: dict[str, AgentSpec]) -> dict[str, Any]:
@@ -176,7 +181,11 @@ async def run_agent(
         )
     except TimeoutError:
         await _finish_failed(
-            ctx, spec, run_id, state, "agent_timeout",
+            ctx,
+            spec,
+            run_id,
+            state,
+            "agent_timeout",
             f"{spec.name} did not finish within {spec.limits.timeout_seconds}s.",
         )
         raise RunFailedError(
@@ -184,8 +193,12 @@ async def run_agent(
         ) from None
     except RunCancelledError:
         await ctx.recorder.finish_run(
-            run_id, status=RunStatus.CANCELLED, steps=state.steps, usage=state.usage,
-            model_id=state.model_id or spec.model_id, agent_id=spec.agent_id,
+            run_id,
+            status=RunStatus.CANCELLED,
+            steps=state.steps,
+            usage=state.usage,
+            model_id=state.model_id or spec.model_id,
+            agent_id=spec.agent_id,
             agent_version=spec.version,
         )
         raise
@@ -212,8 +225,11 @@ async def run_agent(
         f"{spec.name} finished in {state.steps} {'step' if state.steps == 1 else 'steps'} "
         f"({state.usage.input_tokens:,} input / {state.usage.output_tokens:,} output tokens)",
         run_id=run_id,
-        data={"steps": state.steps, "input_tokens": state.usage.input_tokens,
-              "output_tokens": state.usage.output_tokens},
+        data={
+            "steps": state.steps,
+            "input_tokens": state.usage.input_tokens,
+            "output_tokens": state.usage.output_tokens,
+        },
     )
     return outcome
 
@@ -221,21 +237,33 @@ async def run_agent(
 @dataclass
 class _RunState:
     steps: int = 0
-    usage: TokenUsage = TokenUsage()
+    usage: TokenUsage = field(default_factory=TokenUsage)
     model_id: str | None = None
     stop_reason: str | None = None
 
 
 async def _finish_failed(
-    ctx: ExecutionContext, spec: AgentSpec, run_id: uuid.UUID, state: _RunState, code: str, message: str
+    ctx: ExecutionContext,
+    spec: AgentSpec,
+    run_id: uuid.UUID,
+    state: _RunState,
+    code: str,
+    message: str,
 ) -> None:
     await ctx.recorder.finish_run(
-        run_id, status=RunStatus.FAILED, steps=state.steps, usage=state.usage,
-        model_id=state.model_id or spec.model_id, error_code=code, error_message=message,
-        agent_id=spec.agent_id, agent_version=spec.version,
+        run_id,
+        status=RunStatus.FAILED,
+        steps=state.steps,
+        usage=state.usage,
+        model_id=state.model_id or spec.model_id,
+        error_code=code,
+        error_message=message,
+        agent_id=spec.agent_id,
+        agent_version=spec.version,
     )
-    await ctx.recorder.event("run.failed", f"{spec.name} failed: {message}", run_id=run_id,
-                             data={"code": code})
+    await ctx.recorder.event(
+        "run.failed", f"{spec.name} failed: {message}", run_id=run_id, data={"code": code}
+    )
 
 
 async def _loop(
@@ -257,7 +285,9 @@ async def _loop(
         tools.append(_delegate_tool(ctx.delegates))
 
     system = build_system_prompt(
-        organization_name=ctx.organization_name, agent_name=spec.name, instructions=spec.instructions
+        organization_name=ctx.organization_name,
+        agent_name=spec.name,
+        instructions=spec.instructions,
     )
     messages: list[Message] = [*history, user_text(input_text)]
 
@@ -282,7 +312,11 @@ async def _loop(
         await ctx.recorder.event(
             "model.turn",
             f"{spec.name} · step {state.steps}: "
-            + (f"requested {len(result.tool_uses)} tool call(s)" if result.tool_uses else "responded"),
+            + (
+                f"requested {len(result.tool_uses)} tool call(s)"
+                if result.tool_uses
+                else "responded"
+            ),
             run_id=run_id,
             data={
                 "step": state.steps,
@@ -369,19 +403,32 @@ async def _handle_tool_use(
 
     if decision.decision == Decision.DENY:
         await ctx.recorder.tool_call(
-            run_id=run_id, tool_name=tool_name, level=level, decision=decision.decision.value,
-            status="denied", tool_input=tool_use.input, error=decision.reason, started_at=started,
+            run_id=run_id,
+            tool_name=tool_name,
+            level=level,
+            decision=decision.decision.value,
+            status="denied",
+            tool_input=tool_use.input,
+            error=decision.reason,
+            started_at=started,
         )
         await ctx.recorder.event(
-            "tool.denied", f"Blocked {title}: {decision.reason}", run_id=run_id,
+            "tool.denied",
+            f"Blocked {title}: {decision.reason}",
+            run_id=run_id,
             data={"tool": tool_name, "reason": decision.reason},
         )
         return _tool_result(tool_use.id, f"Not permitted: {decision.reason}", is_error=True)
 
     if decision.decision == Decision.REQUIRE_APPROVAL:
         await ctx.recorder.tool_call(
-            run_id=run_id, tool_name=tool_name, level=level, decision=decision.decision.value,
-            status="approval_required", tool_input=tool_use.input, error=decision.reason,
+            run_id=run_id,
+            tool_name=tool_name,
+            level=level,
+            decision=decision.decision.value,
+            status="approval_required",
+            tool_input=tool_use.input,
+            error=decision.reason,
             started_at=started,
         )
         await ctx.recorder.event(
@@ -403,8 +450,14 @@ async def _handle_tool_use(
     except ValidationError as exc:
         error = f"Invalid input: {exc.errors()[0].get('msg', 'validation failed')}"
         await ctx.recorder.tool_call(
-            run_id=run_id, tool_name=tool_name, level=level, decision="allow", status="failed",
-            tool_input=tool_use.input, error=error, started_at=started,
+            run_id=run_id,
+            tool_name=tool_name,
+            level=level,
+            decision="allow",
+            status="failed",
+            tool_input=tool_use.input,
+            error=error,
+            started_at=started,
         )
         return _tool_result(tool_use.id, error, is_error=True)
 
@@ -412,29 +465,51 @@ async def _handle_tool_use(
         async with ctx.recorder.session() as session:
             output = await asyncio.wait_for(
                 tool.handler(
-                    ToolContext(session=session, organization_id=ctx.organization_id,
-                                user_id=ctx.user_id),
+                    ToolContext(
+                        session=session, organization_id=ctx.organization_id, user_id=ctx.user_id
+                    ),
                     args,
                 ),
                 timeout=TOOL_TIMEOUT_SECONDS,
             )
-    except Exception as exc:  # noqa: BLE001 - any tool failure is reported to the model, not raised
+    except Exception as exc:
         logger.warning("runtime.tool_failed", tool=tool_name, error_type=type(exc).__name__)
-        error = "The tool failed to run." if not isinstance(exc, TimeoutError) else "The tool timed out."
-        await ctx.recorder.tool_call(
-            run_id=run_id, tool_name=tool_name, level=level, decision="allow", status="failed",
-            tool_input=tool_use.input, error=error, started_at=started,
+        error = (
+            "The tool failed to run."
+            if not isinstance(exc, TimeoutError)
+            else "The tool timed out."
         )
-        await ctx.recorder.event("tool.failed", f"{title} failed", run_id=run_id,
-                                 data={"tool": tool_name})
+        await ctx.recorder.tool_call(
+            run_id=run_id,
+            tool_name=tool_name,
+            level=level,
+            decision="allow",
+            status="failed",
+            tool_input=tool_use.input,
+            error=error,
+            started_at=started,
+        )
+        await ctx.recorder.event(
+            "tool.failed", f"{title} failed", run_id=run_id, data={"tool": tool_name}
+        )
         return _tool_result(tool_use.id, error, is_error=True)
 
     await ctx.recorder.tool_call(
-        run_id=run_id, tool_name=tool_name, level=level, decision="allow", status="completed",
-        tool_input=tool_use.input, output=output, started_at=started,
+        run_id=run_id,
+        tool_name=tool_name,
+        level=level,
+        decision="allow",
+        status="completed",
+        tool_input=tool_use.input,
+        output=output,
+        started_at=started,
     )
-    await ctx.recorder.event("tool.call", f"{spec.name} used {title}", run_id=run_id,
-                             data={"tool": tool_name, "level": level})
+    await ctx.recorder.event(
+        "tool.call",
+        f"{spec.name} used {title}",
+        run_id=run_id,
+        data={"tool": tool_name, "level": level},
+    )
     return _tool_result(tool_use.id, json.dumps(output, default=str))
 
 
@@ -452,37 +527,60 @@ async def _delegate(
     if spec.agent_type != AgentType.SUPERVISOR or depth != 0 or target is None or not subtask:
         reason = "Delegation is not available here." if target is not None else "Unknown agent."
         await ctx.recorder.tool_call(
-            run_id=run_id, tool_name=DELEGATE_TOOL, level=0, decision="deny", status="denied",
-            tool_input=tool_use.input, error=reason, started_at=started,
+            run_id=run_id,
+            tool_name=DELEGATE_TOOL,
+            level=0,
+            decision="deny",
+            status="denied",
+            tool_input=tool_use.input,
+            error=reason,
+            started_at=started,
         )
         return _tool_result(tool_use.id, reason, is_error=True)
 
     await ctx.recorder.event(
-        "delegation.started", f"{spec.name} delegated to {target.name}: {subtask}", run_id=run_id,
+        "delegation.started",
+        f"{spec.name} delegated to {target.name}: {subtask}",
+        run_id=run_id,
         data={"agent": target.name, "task": subtask[:2000]},
     )
     try:
         child = await run_agent(ctx, target, subtask, depth=depth + 1, parent_run_id=run_id)
     except RunFailedError as exc:
         await ctx.recorder.tool_call(
-            run_id=run_id, tool_name=DELEGATE_TOOL, level=0, decision="allow", status="failed",
-            tool_input=tool_use.input, error=exc.message, started_at=started,
+            run_id=run_id,
+            tool_name=DELEGATE_TOOL,
+            level=0,
+            decision="allow",
+            status="failed",
+            tool_input=tool_use.input,
+            error=exc.message,
+            started_at=started,
         )
         await ctx.recorder.event(
-            "delegation.failed", f"{target.name} could not complete the subtask: {exc.message}",
-            run_id=run_id, data={"agent": target.name, "code": exc.code},
+            "delegation.failed",
+            f"{target.name} could not complete the subtask: {exc.message}",
+            run_id=run_id,
+            data={"agent": target.name, "code": exc.code},
         )
         return _tool_result(tool_use.id, f"{target.name} failed: {exc.message}", is_error=True)
     except ProviderError as exc:  # pragma: no cover - run_agent converts these
         return _tool_result(tool_use.id, exc.message, is_error=True)
 
     await ctx.recorder.tool_call(
-        run_id=run_id, tool_name=DELEGATE_TOOL, level=0, decision="allow", status="completed",
-        tool_input=tool_use.input, output={"agent": target.name, "chars": len(child.text)},
+        run_id=run_id,
+        tool_name=DELEGATE_TOOL,
+        level=0,
+        decision="allow",
+        status="completed",
+        tool_input=tool_use.input,
+        output={"agent": target.name, "chars": len(child.text)},
         started_at=started,
     )
     await ctx.recorder.event(
-        "delegation.finished", f"{target.name} returned its result to {spec.name}", run_id=run_id,
+        "delegation.finished",
+        f"{target.name} returned its result to {spec.name}",
+        run_id=run_id,
         data={"agent": target.name},
     )
     return _tool_result(tool_use.id, child.text or "(no answer)")

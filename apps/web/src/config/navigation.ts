@@ -80,7 +80,7 @@ export const NAVIGATION: NavGroup[] = [
         icon: Sparkles,
         description:
           "Describe an outcome in natural language. The Supervisor plans, delegates to specialist agents and reports back.",
-        availability: "planned",
+        availability: "available",
         phase: 1,
         capabilities: [
           "Conversational task input with classification",
@@ -97,7 +97,7 @@ export const NAVIGATION: NavGroup[] = [
         href: "/tasks",
         icon: ListChecks,
         description: "Every task submitted to NEXUS AI, its owner agents and its outcome.",
-        availability: "planned",
+        availability: "available",
         phase: 1,
         capabilities: [
           "Task list with status, owner agents and timestamps",
