@@ -18,11 +18,19 @@ function duration(task: Task): string | null {
   if (!task.started_at) return null;
   const end = task.finished_at ? new Date(task.finished_at) : new Date();
   const seconds = (end.getTime() - new Date(task.started_at).getTime()) / 1000;
-  return seconds < 60 ? `${seconds.toFixed(1)} s` : `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s`;
+  return seconds < 60
+    ? `${seconds.toFixed(1)} s`
+    : `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s`;
 }
 
 /** One task's answer: live progress while running, then the result with its provenance. */
-export function TaskResponse({ task, onRetried }: { task: Task; onRetried?: (task: Task) => void }) {
+export function TaskResponse({
+  task,
+  onRetried,
+}: {
+  task: Task;
+  onRetried?: (task: Task) => void;
+}) {
   const { user, organization } = useSession();
   const active = isActive(task);
   const detail = useTaskDetail(task.id, active);
@@ -47,9 +55,7 @@ export function TaskResponse({ task, onRetried }: { task: Task; onRetried?: (tas
           <span className="flex size-6 items-center justify-center rounded-md bg-accent-subtle text-accent">
             <Sparkles className="size-3.5" aria-hidden />
           </span>
-          <span className="text-[13px] font-medium text-fg">
-            {current.agent_name ?? "Agent"}
-          </span>
+          <span className="text-[13px] font-medium text-fg">{current.agent_name ?? "Agent"}</span>
           <TaskStatusBadge status={current.status} cancelling={current.cancel_requested} />
           {agents
             .filter((name) => name !== current.agent_name)
@@ -120,8 +126,8 @@ export function TaskResponse({ task, onRetried }: { task: Task; onRetried?: (tas
           {duration(current) ? <span>{duration(current)}</span> : null}
           {current.input_tokens + current.output_tokens > 0 ? (
             <span>
-              {current.input_tokens.toLocaleString()} in · {current.output_tokens.toLocaleString()} out
-              tokens
+              {current.input_tokens.toLocaleString()} in · {current.output_tokens.toLocaleString()}{" "}
+              out tokens
             </span>
           ) : null}
         </p>

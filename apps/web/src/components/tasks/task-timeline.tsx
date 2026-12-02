@@ -56,7 +56,10 @@ export function TimelineList({ events, active }: { events: RunEvent[]; active: b
   const first = events[0];
   const start = first ? new Date(first.created_at).getTime() : 0;
   return (
-    <ol className="relative space-y-2.5 border-l border-border pl-4" aria-label="Execution timeline">
+    <ol
+      className="relative space-y-2.5 border-l border-border pl-4"
+      aria-label="Execution timeline"
+    >
       {events.map((event) => {
         const style = EVENT_STYLE[event.type] ?? { icon: CircleDot, tone: "text-fg-muted" };
         const Icon = style.icon;

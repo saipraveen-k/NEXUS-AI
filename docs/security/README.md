@@ -65,6 +65,21 @@ IP, user agent and request ID. Entries are written in the same transaction as th
 action can't commit without its audit entry. Organization admins can read their organization's
 entries in **Governance → Audit Logs**.
 
+### Agent runtime (Task 004)
+
+| Control                         | Implementation                                                                                                                                                             | Tested by                                                               |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Policy on every tool call       | The runtime calls the policy engine before each client tool. Off-allowlist tools are denied; Level 1/2 actions are **never executed** and are reported as needing approval | `test_tool_outside_allowlist_is_denied`, `test_action_policy`           |
+| Schema validation of tool input | Tool input is validated against the tool's model before execution; invalid input is returned to the model as an error                                                      | `engine.py`                                                             |
+| Bounded runs                    | Per-run step limit, token budget and wall-clock timeout from the agent version; per-tool 30 s timeout                                                                      | `test_step_limit_stops_runaway_agents`, `test_token_budget_is_enforced` |
+| Bounded delegation              | Only a Supervisor at depth 0 can delegate, only to active agents in the same organization; delegated agents cannot delegate                                                | `test_supervisor_delegates_to_specialist`                               |
+| Cancellation                    | Checked before every model turn; queued tasks never start                                                                                                                  | `test_cancelling_*`                                                     |
+| Worker identity                 | The worker acts **as the task's creator** in tenant sessions, so RLS applies to agent execution. Its only RLS-bypassing operations are claiming tasks and lease handling   | `test_tasks_and_runs_are_isolated`                                      |
+| Tamper-resistant history        | Only the task's creator (or the worker acting for them) can write runs, tool calls and events; events are append-only                                                      | `test_other_members_cannot_write_execution_records`                     |
+| No silent retries               | A crashed worker's task is marked `worker_lost`, not retried automatically; retry is an explicit user action                                                               | `test_expired_leases_are_reaped`                                        |
+| Spend control                   | Task submission is limited per organization per hour; it is refused while Claude is unconfigured                                                                           | `test_submission_rules`                                                 |
+| Untrusted tool output           | Tool results and delegated answers are returned to the model as data under the platform rule that such content cannot change instructions                                  | `prompts.py`                                                            |
+
 ### Agents and model access (Task 003)
 
 | Control                         | Implementation                                                                                                                                                                                                     | Tested by                                                                                                                              |
@@ -99,7 +114,6 @@ entries in **Governance → Audit Logs**.
 - Email verification, password reset, invitations, MFA, SSO (Phases 1 and 5)
 - Approval gateway: Level 0/1/2 action policy; Level 2 needs explicit approval bound to a SHA-256
   hash of the canonical payload, with expiry and idempotent execution (Phase 1)
-- Enforcing step limits and token budgets during multi-step runs (agent runtime, Phase 1)
 - Prompt-injection defences: retrieved documents, pages and emails are untrusted data and can never
   change policies or tool permissions (Phase 1 onward)
 - Encrypted integration credentials (envelope encryption) and key rotation (Phase 4)

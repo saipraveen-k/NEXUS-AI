@@ -31,7 +31,8 @@ export function useTaskReadiness(): Readiness & { supervisorExists: boolean } {
   if (!roleAtLeast(organization.role, "member")) {
     return { ready: false, supervisorExists, reason: "Viewers can read tasks but not start them." };
   }
-  if (catalog.isPending || agents.isPending) return { ready: false, supervisorExists, reason: null };
+  if (catalog.isPending || agents.isPending)
+    return { ready: false, supervisorExists, reason: null };
   if (!catalog.data?.provider.configured) {
     return {
       ready: false,
@@ -131,9 +132,13 @@ export function TaskComposerForm({
               value={agentId}
               onChange={(e) => setAgentId(e.target.value)}
               disabled={!readiness.ready}
-              className="w-56"
+              className="w-48 shrink-0"
             >
-              {readiness.supervisorExists ? <option value="">Auto (Supervisor)</option> : <option value="">Choose an agent…</option>}
+              {readiness.supervisorExists ? (
+                <option value="">Auto (Supervisor)</option>
+              ) : (
+                <option value="">Choose an agent…</option>
+              )}
               {activeAgents
                 .filter((a) => a.agent_type !== "supervisor")
                 .map((a) => (
@@ -143,7 +148,13 @@ export function TaskComposerForm({
                 ))}
             </Select>
           ) : null}
-          <p id="task-input-status" className={cn("flex items-center gap-1.5 text-xs", submit.isError ? "text-danger" : "text-fg-muted")}>
+          <p
+            id="task-input-status"
+            className={cn(
+              "flex items-center gap-1.5 text-xs",
+              submit.isError ? "text-danger" : "text-fg-muted",
+            )}
+          >
             {submit.isError ? (
               submit.error.message
             ) : readiness.reason ? (
@@ -152,9 +163,7 @@ export function TaskComposerForm({
                 {readiness.reason}
               </>
             ) : (
-              <span className="hidden sm:inline">
-                {modifier}+Enter to send
-              </span>
+              <span className="hidden sm:inline">{modifier}+Enter to send</span>
             )}
           </p>
         </div>

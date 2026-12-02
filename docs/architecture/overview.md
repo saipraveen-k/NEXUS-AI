@@ -91,6 +91,29 @@ model, effort, tools, limits). Editing creates a new version, and runs record wh
 used. The model provider is created once per process and injected through `app.state`, so tests
 substitute a recording fake.
 
+## Agent runtime (implemented in Task 004)
+
+```
+POST /tasks ──► tasks (queued) ──► worker: claim (FOR UPDATE SKIP LOCKED, lease)
+                                       │
+                                       ▼
+                         executor: load agent, delegates, conversation history
+                                       │
+                                       ▼
+          engine.run_agent: model turn → tool calls → policy → execute / deny / needs approval
+                │                       └─ delegate_to_agent → child run (depth 1)
+                ▼
+     recorder: agent_runs · tool_calls · run_events · usage_records  (tenant session as creator)
+```
+
+- **Worker** (`app/worker.py`, `python -m app.worker`): N concurrent tasks per process, any number
+  of processes. Leases are renewed while running; expired leases are failed as `worker_lost`.
+- **Engine** (`app/runtime/engine.py`): manual Messages-API loop. Assistant content is replayed
+  unchanged (thinking, server-tool and fallback blocks included); `pause_turn` is resumed; refusals
+  fail the run.
+- **Timeline**: `run_events` is the human-readable record the Command Center shows live (polled
+  every 1.5 s while a task is active).
+
 ## Web authentication flow
 
 ```

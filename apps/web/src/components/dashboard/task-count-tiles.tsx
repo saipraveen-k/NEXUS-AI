@@ -16,13 +16,27 @@ export function TaskCountTiles() {
         label="Running tasks"
         icon={ListTodo}
         value={data ? data.running + data.queued : null}
-        caption={data ? (data.queued > 0 ? `${data.queued} waiting in queue` : "Running or queued") : stats.isError ? "Couldn't load tasks" : "Loading…"}
+        caption={
+          data
+            ? data.queued > 0
+              ? `${data.queued} waiting in queue`
+              : "Running or queued"
+            : stats.isError
+              ? "Couldn't load tasks"
+              : "Loading…"
+        }
       />
       <MetricTile
         label="Completed tasks"
         icon={CircleCheckBig}
         value={data ? data.succeeded : null}
-        caption={data ? `${data.failed} failed · ${data.cancelled} cancelled` : stats.isError ? "Couldn't load tasks" : "Loading…"}
+        caption={
+          data
+            ? `${data.failed} failed · ${data.cancelled} cancelled`
+            : stats.isError
+              ? "Couldn't load tasks"
+              : "Loading…"
+        }
       />
     </>
   );

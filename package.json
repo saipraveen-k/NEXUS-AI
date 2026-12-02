@@ -16,7 +16,8 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,md,css,yml,yaml}\"",
     "infra:up": "docker compose up -d postgres redis",
     "infra:down": "docker compose down",
-    "db:migrate": "pnpm --filter @nexus/api db:migrate"
+    "db:migrate": "pnpm --filter @nexus/api db:migrate",
+    "worker": "pnpm --filter @nexus/api worker"
   },
   "devDependencies": {
     "prettier": "^3.10.1",

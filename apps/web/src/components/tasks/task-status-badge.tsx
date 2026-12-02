@@ -3,7 +3,10 @@ import { Loader2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 
-const STATUS: Record<TaskStatus, { label: string; tone: "neutral" | "info" | "success" | "danger" }> = {
+const STATUS: Record<
+  TaskStatus,
+  { label: string; tone: "neutral" | "info" | "success" | "danger" }
+> = {
   queued: { label: "Queued", tone: "neutral" },
   running: { label: "Running", tone: "info" },
   succeeded: { label: "Completed", tone: "success" },
@@ -11,7 +14,13 @@ const STATUS: Record<TaskStatus, { label: string; tone: "neutral" | "info" | "su
   cancelled: { label: "Cancelled", tone: "neutral" },
 };
 
-export function TaskStatusBadge({ status, cancelling = false }: { status: TaskStatus; cancelling?: boolean }) {
+export function TaskStatusBadge({
+  status,
+  cancelling = false,
+}: {
+  status: TaskStatus;
+  cancelling?: boolean;
+}) {
   const { label, tone } = STATUS[status];
   return (
     <Badge tone={tone}>

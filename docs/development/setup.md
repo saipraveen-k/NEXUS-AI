@@ -61,6 +61,7 @@ pnpm db:migrate        # alembic upgrade head → extensions, identity tables, R
 pnpm dev                              # both, via Turbo
 pnpm --filter @nexus/web dev          # web only  → http://localhost:3000
 pnpm --filter @nexus/api dev          # API only  → http://localhost:8000
+pnpm worker                           # task worker (runs agent tasks; needs ANTHROPIC_API_KEY)
 ```
 
 - API docs (non-production only): http://localhost:8000/api/docs

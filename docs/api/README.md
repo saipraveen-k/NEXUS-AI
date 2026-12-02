@@ -96,9 +96,33 @@ the model catalog (`effort` must be supported, `temperature` only where the mode
 the tool registry (unknown tools are rejected). `limits` is
 `{max_steps, timeout_seconds, max_output_tokens, token_budget}`.
 
+## Tasks and runs
+
+Organization-scoped with `X-Organization-ID`. Viewers read; members submit, cancel their own
+tasks (admins: any) and retry.
+
+| Method & path                                        | Result                                                                                                                                                                                                                                   |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /tasks` `{input, agent_id?, follow_up_of?}`    | **202** queued task. Defaults to the active Supervisor; `follow_up_of` continues a conversation with its history. **503** without a Claude key, **409** `no_agent` without a Supervisor, **429** past the hourly per-organization limit. |
+| `GET /tasks?status=&conversation_id=&limit=&cursor=` | Tasks, newest first (keyset pagination)                                                                                                                                                                                                  |
+| `GET /tasks/stats`                                   | Counts by status                                                                                                                                                                                                                         |
+| `GET /tasks/conversations`                           | Recent conversations (a task and its follow-ups)                                                                                                                                                                                         |
+| `GET /tasks/{id}`                                    | Task with its agent runs (delegated runs carry `parent_run_id` and `depth`)                                                                                                                                                              |
+| `GET /tasks/{id}/timeline?after_seq=`                | Ordered execution events; poll with `after_seq`                                                                                                                                                                                          |
+| `POST /tasks/{id}/cancel`                            | Queued → cancelled at once; running → stops before the next model turn. 409 if already finished.                                                                                                                                         |
+| `POST /tasks/{id}/retry`                             | Re-queues a failed or cancelled task as a new task in the same conversation                                                                                                                                                              |
+| `GET /runs?task_id=&limit=`                          | Agent runs                                                                                                                                                                                                                               |
+| `GET /runs/{id}`                                     | Run with its tool calls (input, output, policy decision, status)                                                                                                                                                                         |
+| `GET /runs/{id}/events`                              | The run's events                                                                                                                                                                                                                         |
+
+Event types: `task.started`, `run.started`, `model.turn`, `model.fallback`, `tool.call`,
+`tool.server`, `tool.failed`, `tool.denied`, `approval.required`, `delegation.started`,
+`delegation.finished`, `delegation.failed`, `run.warning`, `run.finished`, `run.failed`,
+`task.succeeded`, `task.failed`, `task.cancelled`.
+
 TypeScript mirrors of these schemas live in `packages/shared-types/src/`.
 
 ## Planned endpoint groups
 
-`/tasks`, `/runs`, `/approvals`, `/knowledge`, `/integrations`, `/usage`, `/settings`,
+`/approvals`, `/knowledge`, `/integrations`, `/usage`, `/settings`,
 plus invitations and membership management.

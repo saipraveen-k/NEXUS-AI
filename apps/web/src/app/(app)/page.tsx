@@ -1,11 +1,4 @@
-import {
-  Activity,
-  CheckCircle2,
-  Lightbulb,
-  LineChart,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
+import { Activity, CheckCircle2, Lightbulb, LineChart, ShieldCheck, Sparkles } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 

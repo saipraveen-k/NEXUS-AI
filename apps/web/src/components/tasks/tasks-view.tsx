@@ -37,7 +37,7 @@ export function TasksView() {
             aria-selected={filter === f.value}
             onClick={() => setFilter(f.value)}
             className={cn(
-              "h-7 rounded-md px-2.5 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+              "h-7 rounded-md px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
               filter === f.value
                 ? "bg-surface-elevated text-fg ring-1 ring-border"
                 : "text-fg-secondary hover:bg-surface-hover",
@@ -56,7 +56,12 @@ export function TasksView() {
             ))}
           </div>
         ) : tasks.isError ? (
-          <EmptyState size="sm" icon={TriangleAlert} title="Couldn't load tasks" description={tasks.error.message} />
+          <EmptyState
+            size="sm"
+            icon={TriangleAlert}
+            title="Couldn't load tasks"
+            description={tasks.error.message}
+          />
         ) : tasks.data.items.length === 0 ? (
           <EmptyState
             icon={ListTodo}
@@ -69,11 +74,21 @@ export function TasksView() {
             <table className="w-full text-left text-[13px]">
               <thead className="border-b border-border bg-bg-subtle text-xs text-fg-muted">
                 <tr>
-                  <th scope="col" className="px-4 py-2 font-medium">Task</th>
-                  <th scope="col" className="px-4 py-2 font-medium">Status</th>
-                  <th scope="col" className="hidden px-4 py-2 font-medium md:table-cell">Agent</th>
-                  <th scope="col" className="hidden px-4 py-2 font-medium lg:table-cell">Tokens</th>
-                  <th scope="col" className="hidden px-4 py-2 font-medium sm:table-cell">Started</th>
+                  <th scope="col" className="px-4 py-2 font-medium">
+                    Task
+                  </th>
+                  <th scope="col" className="px-4 py-2 font-medium">
+                    Status
+                  </th>
+                  <th scope="col" className="hidden px-4 py-2 font-medium md:table-cell">
+                    Agent
+                  </th>
+                  <th scope="col" className="hidden px-4 py-2 font-medium lg:table-cell">
+                    Tokens
+                  </th>
+                  <th scope="col" className="hidden px-4 py-2 font-medium sm:table-cell">
+                    Started
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -91,7 +106,9 @@ export function TasksView() {
                     <td className="px-4 py-2.5">
                       <TaskStatusBadge status={task.status} cancelling={task.cancel_requested} />
                     </td>
-                    <td className="hidden px-4 py-2.5 text-fg-secondary md:table-cell">{task.agent_name}</td>
+                    <td className="hidden px-4 py-2.5 text-fg-secondary md:table-cell">
+                      {task.agent_name}
+                    </td>
                     <td className="hidden px-4 py-2.5 text-fg-secondary tabular lg:table-cell">
                       {(task.input_tokens + task.output_tokens).toLocaleString()}
                     </td>

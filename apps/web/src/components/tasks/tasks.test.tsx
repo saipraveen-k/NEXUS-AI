@@ -85,7 +85,10 @@ function renderInOrg(ui: ReactNode, role: ActiveOrganization["role"] = "member")
   );
 }
 
-function mockApi(routes: Record<string, unknown>, onPost?: (url: string, body: unknown) => unknown) {
+function mockApi(
+  routes: Record<string, unknown>,
+  onPost?: (url: string, body: unknown) => unknown,
+) {
   return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = String(input).replace("/api/v1", "");
     if (init?.method === "POST" && onPost) {
@@ -178,7 +181,9 @@ describe("TaskResponse", () => {
       started_at: "2026-12-02T09:00:01Z",
       finished_at: "2026-12-02T09:00:09Z",
     });
-    mockApi({ [`/tasks/${TASK.id}`]: { ...done, runs: [run("Supervisor", 0), run("Research Agent", 1)] } });
+    mockApi({
+      [`/tasks/${TASK.id}`]: { ...done, runs: [run("Supervisor", 0), run("Research Agent", 1)] },
+    });
     const { container } = renderInOrg(<TaskResponse task={done} />);
 
     expect(await screen.findByText("Research Agent")).toBeInTheDocument();
@@ -194,8 +199,22 @@ describe("TimelineList", () => {
       <TimelineList
         active={false}
         events={[
-          { seq: 1, run_id: null, type: "task.started", message: "Supervisor picked up the task", data: {}, created_at: "2026-12-02T09:00:00Z" },
-          { seq: 2, run_id: null, type: "approval.required", message: "Send email needs human approval and was not performed.", data: {}, created_at: "2026-12-02T09:00:02.5Z" },
+          {
+            seq: 1,
+            run_id: null,
+            type: "task.started",
+            message: "Supervisor picked up the task",
+            data: {},
+            created_at: "2026-12-02T09:00:00Z",
+          },
+          {
+            seq: 2,
+            run_id: null,
+            type: "approval.required",
+            message: "Send email needs human approval and was not performed.",
+            data: {},
+            created_at: "2026-12-02T09:00:02.5Z",
+          },
         ]}
       />,
     );

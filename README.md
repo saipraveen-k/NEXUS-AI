@@ -7,11 +7,13 @@ NEXUS AI is a multi-tenant SaaS platform where businesses run operations, sales,
 finance and knowledge through coordinated AI agents, with human approval for every consequential
 action.
 
-> **Status: Phase 1 · Task 003 complete.** Foundation, authentication, organizations, RBAC,
-> row-level-security tenant isolation and an audit log (Tasks 001–002), plus the agent platform
-> foundation: Claude provider, tool framework with action levels, a versioned agent registry with
-> the ten built-in agents, and real test runs. Multi-step agent execution, approvals and the
-> business modules are **not implemented yet**. See [the roadmap](docs/architecture/roadmap.md).
+> **Status: Phase 1 · Task 004 complete.** Foundation, authentication, organizations, RBAC,
+> row-level-security tenant isolation and an audit log (Tasks 001–002); the agent platform
+> foundation: Claude provider, tool framework with action levels, versioned agents (Task 003);
+> and the agent runtime: a background worker that executes tasks with policy-checked tools and
+> Supervisor delegation, recorded as a live timeline in the AI Command Center (Task 004).
+> The approval gateway and the business modules are **not implemented yet**. See
+> [the roadmap](docs/architecture/roadmap.md).
 
 ## Repository layout
 
@@ -42,6 +44,7 @@ pnpm install                      # JS workspace
 pnpm infra:up                     # PostgreSQL (pgvector) + Redis
 pnpm db:migrate                   # extensions, identity tables, RLS policies
 pnpm dev                          # web on :3000, API on :8000
+pnpm worker                       # task worker (needs ANTHROPIC_API_KEY to run agents)
 ```
 
 Open http://localhost:3000, create an account, then create your organization. The

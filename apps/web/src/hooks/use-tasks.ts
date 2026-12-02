@@ -29,12 +29,14 @@ export const taskStatsSchema = z.object({
 
 export const taskKeys = {
   root: (orgId: string) => ["organizations", orgId, "tasks"] as const,
-  list: (orgId: string, filter: string) => ["organizations", orgId, "tasks", "list", filter] as const,
+  list: (orgId: string, filter: string) =>
+    ["organizations", orgId, "tasks", "list", filter] as const,
   conversation: (orgId: string, id: string) =>
     ["organizations", orgId, "tasks", "conversation", id] as const,
   conversations: (orgId: string) => ["organizations", orgId, "tasks", "conversations"] as const,
   detail: (orgId: string, id: string) => ["organizations", orgId, "tasks", "detail", id] as const,
-  timeline: (orgId: string, id: string) => ["organizations", orgId, "tasks", "timeline", id] as const,
+  timeline: (orgId: string, id: string) =>
+    ["organizations", orgId, "tasks", "timeline", id] as const,
   stats: (orgId: string) => ["organizations", orgId, "tasks", "stats"] as const,
 };
 

@@ -88,6 +88,10 @@ export const conversationSchema = z.object({
 export type Conversation = z.infer<typeof conversationSchema>;
 
 export const createTaskSchema = z.object({
-  input: z.string().trim().min(1, "Describe what you need.").max(8_000, "Keep it under 8,000 characters."),
+  input: z
+    .string()
+    .trim()
+    .min(1, "Describe what you need.")
+    .max(8_000, "Keep it under 8,000 characters."),
 });
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;

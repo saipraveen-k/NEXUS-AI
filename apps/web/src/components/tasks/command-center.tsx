@@ -53,7 +53,7 @@ export function CommandCenter() {
                     onClick={() => open(c.conversation_id)}
                     aria-current={c.conversation_id === conversationId ? "true" : undefined}
                     className={cn(
-                      "w-full rounded-md px-2.5 py-2 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                      "w-full rounded-md px-2.5 py-2 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       c.conversation_id === conversationId
                         ? "bg-surface-elevated ring-1 ring-border"
                         : "hover:bg-surface-hover",
@@ -75,7 +75,10 @@ export function CommandCenter() {
 
       <section aria-label="Conversation" className="flex min-w-0 flex-col">
         {conversationId ? (
-          <Thread conversationId={conversationId} onNewConversation={(t) => open(t.conversation_id)} />
+          <Thread
+            conversationId={conversationId}
+            onNewConversation={(t) => open(t.conversation_id)}
+          />
         ) : (
           <NewConversation onStarted={(t) => open(t.conversation_id)} />
         )}
@@ -122,13 +125,21 @@ function Thread({
   if (conversation.isPending) return <Skeleton className="h-64" />;
   if (conversation.isError) {
     return (
-      <EmptyState icon={TriangleAlert} title="Couldn't load this conversation" description={conversation.error.message} />
+      <EmptyState
+        icon={TriangleAlert}
+        title="Couldn't load this conversation"
+        description={conversation.error.message}
+      />
     );
   }
   const tasks = conversation.data;
   if (tasks.length === 0) {
     return (
-      <EmptyState icon={MessagesSquare} title="Conversation not found" description="It may belong to another organization." />
+      <EmptyState
+        icon={MessagesSquare}
+        title="Conversation not found"
+        description="It may belong to another organization."
+      />
     );
   }
   const last = tasks[tasks.length - 1];
@@ -139,7 +150,9 @@ function Thread({
         {tasks.map((task) => (
           <li key={task.id} className="space-y-3">
             <div className="ml-auto max-w-[85%] rounded-lg bg-accent-subtle px-4 py-2.5">
-              <p className="text-[13px] leading-relaxed whitespace-pre-wrap text-fg">{task.input}</p>
+              <p className="text-[13px] leading-relaxed whitespace-pre-wrap text-fg">
+                {task.input}
+              </p>
               <p className="mt-1 text-right text-[11px] text-fg-muted">
                 {task.created_by?.full_name ?? "Someone"} · {formatRelative(task.created_at)}
               </p>
