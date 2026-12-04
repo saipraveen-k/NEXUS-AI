@@ -154,8 +154,17 @@ async def preview_invitation(
     responses=error_responses(401, 403, 404),
 )
 async def accept_invitation(
-    body: InvitationToken, principal: PrincipalDep, factory: FactoryDep, ctx: RequestContextDep
+    body: InvitationToken,
+    principal: PrincipalDep,
+    factory: FactoryDep,
+    ctx: RequestContextDep,
+    settings: SettingsDep,
 ) -> InvitationAccepted:
+    if settings.require_email_verification and not principal.email_verified:
+        raise ForbiddenError(
+            "Verify your email address first: it proves this invitation reached you.",
+            code="email_unverified",
+        )
     async with system_session(factory) as session:
         organization_id = await team_service.accept_invitation(
             session, token=body.token, principal=principal, ctx=ctx

@@ -23,5 +23,7 @@ class UserMe(BaseModel):
     id: uuid.UUID
     email: str
     full_name: str
+    email_verified: bool = False
+    mfa_enabled: bool = False
     created_at: datetime
     memberships: list[MembershipOut]

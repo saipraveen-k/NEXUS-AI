@@ -17,3 +17,6 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     full_name: Mapped[str] = mapped_column(String(200))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set while two-factor sign-in is on; the secret itself lives in user_mfa (no app grants).
+    mfa_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

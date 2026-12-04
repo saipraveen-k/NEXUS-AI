@@ -61,6 +61,7 @@ export type Integration = z.infer<typeof integrationSchema>;
 /** Hosts the browser may be sent to when connecting an integration. */
 const AUTHORIZE_HOSTS = new Set([
   "accounts.google.com",
+  "login.microsoftonline.com",
   "slack.com",
   "app.hubspot.com",
   "appcenter.intuit.com",
@@ -94,6 +95,11 @@ const SCOPE_LABEL: Record<string, string> = {
   "https://www.googleapis.com/auth/gmail.readonly": "Read Gmail",
   "https://www.googleapis.com/auth/gmail.send": "Send Gmail (approval required)",
   "https://www.googleapis.com/auth/calendar.events": "Calendar events (creating needs approval)",
+  offline_access: "Stay connected (refresh access)",
+  "User.Read": "Account profile",
+  "Mail.Read": "Read Outlook mail",
+  "Mail.Send": "Send Outlook mail (approval required)",
+  "Calendars.ReadWrite": "Outlook calendar (creating needs approval)",
   "channels:read": "List public channels",
   "channels:history": "Read public channels the app is in",
   "groups:read": "List private channels the app is in",

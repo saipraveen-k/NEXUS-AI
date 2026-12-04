@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import { ChangePasswordForm } from "@/components/auth/change-password-form";
+import { TwoFactorSettings } from "@/components/auth/two-factor-settings";
 import { PageHeader } from "@/components/modules/page-header";
 import { ThemeSelector } from "@/components/modules/theme-selector";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,6 +32,31 @@ export default function PreferencesPage() {
           </CardHeader>
           <CardContent>
             <ThemeSelector />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex-col items-start gap-0.5">
+            <CardTitle>Password</CardTitle>
+            <CardDescription>
+              Changing it signs out every other device. You&apos;ll get an email about the change.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ChangePasswordForm />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex-col items-start gap-0.5">
+            <CardTitle>Two-factor sign-in</CardTitle>
+            <CardDescription>
+              A code from your phone as well as your password, so a leaked password isn&apos;t
+              enough.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <TwoFactorSettings />
           </CardContent>
         </Card>
 

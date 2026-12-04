@@ -63,6 +63,10 @@ class Settings(BaseSettings):
 
     # --- Authentication -----------------------------------------------------
     jwt_secret: SecretStr = Field(min_length=32)
+    # Rotation: move the old JWT_SECRET here (comma-separated) and set a new JWT_SECRET. Tokens
+    # signed with an old secret keep working until they expire (ACCESS_TOKEN_TTL_SECONDS); then
+    # remove it.
+    jwt_previous_secrets: SecretStr = SecretStr("")
     jwt_issuer: str = "nexus-ai"
     access_token_ttl_seconds: int = Field(default=900, ge=60, le=3600)
     refresh_token_ttl_seconds: int = Field(default=60 * 60 * 24 * 30, ge=3600)
@@ -70,7 +74,26 @@ class Settings(BaseSettings):
     cookie_secure: bool | None = None
     allow_registration: bool = True
     login_rate_limit_attempts: int = Field(default=10, ge=1)
+    # Requests per minute per signed-in session (or per IP when signed out); 0 turns it off.
+    api_rate_limit_per_minute: int = Field(default=600, ge=0)
     login_rate_limit_window_seconds: int = Field(default=900, ge=1)
+    # When true, accepting an invitation needs a verified email address (proves the invitee
+    # controls the invited mailbox). Needs working email delivery.
+    require_email_verification: bool = False
+    email_verification_ttl_hours: int = Field(default=48, ge=1, le=24 * 14)
+    password_reset_ttl_minutes: int = Field(default=60, ge=5, le=24 * 60)
+
+    # --- Email (SMTP) ------------------------------------------------------
+    # Without SMTP_HOST and EMAIL_FROM no email is sent: development and test write the
+    # message (with its link) to the API log instead; staging and production report that
+    # email delivery is not configured.
+    smtp_host: str | None = None
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
+    smtp_timeout_seconds: float = Field(default=15, gt=0, le=120)
+    email_from: str | None = None
 
     # --- AI providers ------------------------------------------------------
     # Server-side only. Without it, agents can be configured but not run.
@@ -92,6 +115,8 @@ class Settings(BaseSettings):
     # {PUBLIC_API_URL}/api/v1/integrations/oauth/<provider>/callback.
     google_oauth_client_id: str | None = None
     google_oauth_client_secret: SecretStr | None = None
+    microsoft_oauth_client_id: str | None = None
+    microsoft_oauth_client_secret: SecretStr | None = None
     slack_client_id: str | None = None
     slack_client_secret: SecretStr | None = None
     hubspot_client_id: str | None = None
@@ -107,6 +132,8 @@ class Settings(BaseSettings):
     worker_concurrency: int = Field(default=2, ge=1, le=32)
     worker_poll_interval_seconds: float = Field(default=1.0, gt=0, le=30)
     task_lease_seconds: int = Field(default=120, ge=30, le=3600)
+    # How often inbox/Slack-triggered workflows check for new messages.
+    inbound_poll_interval_seconds: int = Field(default=120, ge=30, le=3600)
 
     @field_validator("database_url")
     @classmethod
@@ -129,13 +156,25 @@ class Settings(BaseSettings):
             secret = self.jwt_secret.get_secret_value().lower()
             if any(marker in secret for marker in _INSECURE_SECRET_MARKERS):
                 raise ValueError("JWT_SECRET is a development placeholder; set a real secret")
+            if any(
+                any(marker in old.lower() for marker in _INSECURE_SECRET_MARKERS)
+                for old in self.jwt_previous_secret_values
+            ):
+                raise ValueError("JWT_PREVIOUS_SECRETS contains a development placeholder")
             if self.credentials_encryption_key is not None and (
                 self.credentials_encryption_key.get_secret_value() == DEV_CREDENTIALS_KEY
             ):
                 raise ValueError("CREDENTIALS_ENCRYPTION_KEY is the development example key")
+            if self.smtp_host and self.smtp_security == "none":
+                raise ValueError("SMTP_SECURITY=none is only allowed in development")
             if self.allow_private_webhook_targets:
                 raise ValueError("ALLOW_PRIVATE_WEBHOOK_TARGETS must be false outside development")
         return self
+
+    @property
+    def jwt_previous_secret_values(self) -> tuple[str, ...]:
+        raw = self.jwt_previous_secrets.get_secret_value()
+        return tuple(s.strip() for s in raw.split(",") if s.strip())
 
     @property
     def cors_origins(self) -> list[str]:

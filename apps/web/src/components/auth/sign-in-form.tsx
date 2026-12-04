@@ -1,7 +1,14 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { authResponseSchema, type SignInInput, signInSchema } from "@nexus/shared-types";
+import {
+  authResponseSchema,
+  loginResultSchema,
+  type MfaCodeForm,
+  mfaCodeFormSchema,
+  type SignInInput,
+  signInSchema,
+} from "@nexus/shared-types";
 import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -27,21 +34,44 @@ export function SignInForm() {
     defaultValues: { email: "", password: "" },
   });
 
+  const [challenge, setChallenge] = useState<string | null>(null);
+
+  const finish = () => {
+    router.replace(safeRedirectPath(searchParams.get("next")));
+    router.refresh();
+  };
+
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
     try {
-      await apiRequest("/auth/login", {
+      const result = await apiRequest("/auth/login", {
         method: "POST",
         body: values,
-        schema: authResponseSchema,
+        schema: loginResultSchema,
         skipAuthRefresh: true,
       });
-      router.replace(safeRedirectPath(searchParams.get("next")));
-      router.refresh();
+      if ("mfa_required" in result) {
+        setChallenge(result.challenge_token);
+        return;
+      }
+      finish();
     } catch (error) {
       setFormError(error instanceof ApiError ? error.message : "Sign-in failed. Please try again.");
     }
   });
+
+  if (challenge) {
+    return (
+      <SecondFactorStep
+        challenge={challenge}
+        onDone={finish}
+        onRestart={() => {
+          setChallenge(null);
+          setFormError("That sign-in attempt expired. Enter your password again.");
+        }}
+      />
+    );
+  }
 
   return (
     <div className="rounded-xl border border-border bg-surface p-6 shadow-elevated sm:p-7">
@@ -61,7 +91,16 @@ export function SignInForm() {
             {...register("email")}
           />
         </Field>
-        <Field id="password" label="Password" error={errors.password?.message}>
+        <Field
+          id="password"
+          label="Password"
+          error={errors.password?.message}
+          action={
+            <Link href="/forgot-password" className="text-xs text-accent hover:underline">
+              Forgot password?
+            </Link>
+          }
+        >
           <Input
             {...fieldControlProps("password", errors.password?.message)}
             type="password"
@@ -93,6 +132,81 @@ export function SignInForm() {
           Create an account
         </Link>
       </p>
+    </div>
+  );
+}
+
+function SecondFactorStep({
+  challenge,
+  onDone,
+  onRestart,
+}: {
+  challenge: string;
+  onDone: () => void;
+  onRestart: () => void;
+}) {
+  const [formError, setFormError] = useState<string | null>(null);
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<MfaCodeForm>({
+    resolver: zodResolver(mfaCodeFormSchema),
+    defaultValues: { code: "" },
+  });
+
+  const onSubmit = handleSubmit(async ({ code }) => {
+    setFormError(null);
+    try {
+      await apiRequest("/auth/login/mfa", {
+        method: "POST",
+        body: { challenge_token: challenge, code },
+        schema: authResponseSchema,
+        skipAuthRefresh: true,
+      });
+      onDone();
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "invalid_link") {
+        onRestart();
+        return;
+      }
+      setFormError(error instanceof ApiError ? error.message : "Sign-in failed. Please try again.");
+    }
+  });
+
+  return (
+    <div className="rounded-xl border border-border bg-surface p-6 shadow-elevated sm:p-7">
+      <div className="mb-6 space-y-1">
+        <h1 className="text-lg font-semibold tracking-tight text-fg">Two-factor sign-in</h1>
+        <p className="text-[13px] text-fg-secondary">
+          Enter the 6-digit code from your authenticator app. Lost your phone? Use one of your
+          recovery codes instead.
+        </p>
+      </div>
+      <form onSubmit={onSubmit} noValidate className="space-y-4">
+        {formError ? <FormAlert>{formError}</FormAlert> : null}
+        <Field id="code" label="Code" error={errors.code?.message}>
+          <Input
+            {...fieldControlProps("code", errors.code?.message)}
+            autoComplete="one-time-code"
+            inputMode="text"
+            autoFocus
+            spellCheck={false}
+            placeholder="123456"
+            {...register("code")}
+          />
+        </Field>
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          className="w-full"
+          disabled={isSubmitting}
+        >
+          {isSubmitting ? <Loader2 className="animate-spin" /> : null}
+          {isSubmitting ? "Checking…" : "Continue"}
+        </Button>
+      </form>
     </div>
   );
 }

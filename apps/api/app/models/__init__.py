@@ -2,7 +2,7 @@
 
 from app.models.agent import Agent, AgentStatus, AgentVersion, UsageRecord
 from app.models.audit_log import AuditLog
-from app.models.auth_session import AuthSession, RefreshToken
+from app.models.auth_session import AuthSession, RefreshToken, UserMfa, UserToken
 from app.models.crm import (
     Contact,
     ContactStage,
@@ -95,6 +95,8 @@ __all__ = [
     "Transaction",
     "UsageRecord",
     "User",
+    "UserMfa",
+    "UserToken",
     "WebhookEndpoint",
     "Workflow",
     "WorkflowRun",

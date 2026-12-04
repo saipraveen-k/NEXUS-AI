@@ -109,6 +109,8 @@ def integration_settings(**overrides: object) -> Settings:
 
 
 TABLES_TO_TRUNCATE = (
+    "user_mfa",
+    "user_tokens",
     "integration_syncs",
     "integration_connections",
     "executive_reports",

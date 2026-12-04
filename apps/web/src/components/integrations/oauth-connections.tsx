@@ -30,6 +30,8 @@ import { ImportRuns } from "./import-runs";
 const PROVIDER_TOOLS: Record<string, string> = {
   google_workspace:
     "Agents can search and read Gmail and list calendar events. Sending email and creating events always wait for approval.",
+  microsoft_365:
+    "Agents can search and read Outlook mail and list calendar events. Sending email and creating events always wait for approval.",
   slack:
     "Agents can list channels and read the ones the app was added to. Every post waits for approval.",
   hubspot: "Read-only access to HubSpot contacts and deals, imported into the CRM by an admin.",

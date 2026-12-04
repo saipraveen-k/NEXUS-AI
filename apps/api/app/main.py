@@ -12,7 +12,13 @@ from app.core.config import Settings, get_settings
 from app.core.cookies import ACCESS_COOKIE, REFRESH_COOKIE
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging, get_logger
-from app.core.middleware import REQUEST_ID_HEADER, OriginCheckMiddleware, RequestContextMiddleware
+from app.core.middleware import (
+    REQUEST_ID_HEADER,
+    ApiRateLimitMiddleware,
+    OriginCheckMiddleware,
+    RequestContextMiddleware,
+    SecurityHeadersMiddleware,
+)
 from app.db.redis import create_redis
 from app.db.session import create_engine, create_session_factory
 
@@ -67,11 +73,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Every Depends(get_settings) in this app resolves to the settings it was built with.
     app.dependency_overrides[get_settings] = lambda: settings
 
-    # Starlette runs the last-added middleware first: CORS → request context → origin check.
+    # Starlette runs the last-added middleware first:
+    # CORS → request context → security headers → origin check → rate limit.
+    if settings.api_rate_limit_per_minute:
+        app.add_middleware(
+            ApiRateLimitMiddleware,
+            per_minute=settings.api_rate_limit_per_minute,
+            cookie_name=ACCESS_COOKIE,
+        )
     app.add_middleware(
         OriginCheckMiddleware,
         allowed_origins=settings.cors_origins,
         cookie_names=(ACCESS_COOKIE, REFRESH_COOKIE),
+    )
+    app.add_middleware(
+        SecurityHeadersMiddleware, hsts=settings.environment not in ("development", "test")
     )
     app.add_middleware(RequestContextMiddleware)
     if settings.cors_origins:

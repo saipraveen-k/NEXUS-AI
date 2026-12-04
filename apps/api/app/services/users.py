@@ -26,6 +26,8 @@ async def get_me(session: AsyncSession, user_id: uuid.UUID) -> UserMe:
         id=user.id,
         email=user.email,
         full_name=user.full_name,
+        email_verified=user.email_verified_at is not None,
+        mfa_enabled=user.mfa_enabled_at is not None,
         created_at=user.created_at,
         memberships=[
             MembershipOut(organization=OrganizationSummary.model_validate(org), role=role)

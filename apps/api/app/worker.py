@@ -34,6 +34,7 @@ from app.db.session import create_engine, create_session_factory, system_session
 from app.models.governance import Approval, ApprovalStatus
 from app.models.task import Task, TaskStatus
 from app.runtime.executor import execute_task
+from app.runtime.inbound import poll_inbound
 from app.runtime.workflows import advance_runs, start_due_schedules
 from app.tools.builtin import TOOLS
 from app.tools.registry import ToolRegistry
@@ -155,8 +156,9 @@ class Worker:
         return status
 
     async def tick_workflows(self) -> dict[str, int]:
-        """Start due scheduled runs, then move running workflow runs forward."""
+        """Start due scheduled and inbox/Slack runs, then move running workflow runs forward."""
         started = await start_due_schedules(self.factory)
+        inbound = await poll_inbound(self.factory, self.settings) if self.settings else 0
         outcomes = await advance_runs(
             self.factory,
             ai_configured=self.provider.configured,
@@ -164,6 +166,8 @@ class Worker:
         )
         if started:
             outcomes["scheduled"] = started
+        if inbound:
+            outcomes["inbound"] = inbound
         return outcomes
 
     async def process_one(self) -> TaskStatus | None:

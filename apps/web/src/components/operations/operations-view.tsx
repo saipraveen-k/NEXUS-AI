@@ -261,6 +261,8 @@ function Backlog({ data }: { data: OperationsOverview }) {
 function scheduleText(wf: WorkflowHealth): string {
   if (wf.trigger_type === "manual") return "Manual";
   if (wf.trigger_type === "event") return "On event";
+  if (wf.trigger_type === "inbox") return "On new email";
+  if (wf.trigger_type === "slack") return "On Slack message";
   const every = wf.schedule_interval_minutes ?? 0;
   const interval =
     every % 1440 === 0

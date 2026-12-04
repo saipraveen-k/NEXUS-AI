@@ -41,6 +41,7 @@ class Principal:
     user_id: uuid.UUID
     session_id: uuid.UUID
     email: str
+    email_verified: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,7 +98,10 @@ async def get_principal(request: Request, settings: SettingsDep, factory: Factor
         raise UnauthorizedError("Authentication required.", headers={"WWW-Authenticate": "Bearer"})
     try:
         claims = decode_access_token(
-            token, secret=settings.jwt_secret.get_secret_value(), issuer=settings.jwt_issuer
+            token,
+            secret=settings.jwt_secret.get_secret_value(),
+            issuer=settings.jwt_issuer,
+            previous_secrets=settings.jwt_previous_secret_values,
         )
     except InvalidTokenError as exc:
         raise UnauthorizedError(
@@ -110,7 +114,12 @@ async def get_principal(request: Request, settings: SettingsDep, factory: Factor
         raise UnauthorizedError(
             "Your session is invalid or has expired.", headers={"WWW-Authenticate": "Bearer"}
         )
-    return Principal(user_id=user.id, session_id=claims.session_id, email=user.email)
+    return Principal(
+        user_id=user.id,
+        session_id=claims.session_id,
+        email=user.email,
+        email_verified=user.email_verified_at is not None,
+    )
 
 
 PrincipalDep = Annotated[Principal, Depends(get_principal)]

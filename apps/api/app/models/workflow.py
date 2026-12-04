@@ -22,6 +22,8 @@ class WorkflowTrigger(enum.StrEnum):
     MANUAL = "manual"
     SCHEDULE = "schedule"
     EVENT = "event"
+    INBOX = "inbox"  # new email in the connected Gmail or Outlook inbox
+    SLACK = "slack"  # new message in a Slack channel
 
 
 class WorkflowRunStatus(enum.StrEnum):
@@ -49,6 +51,11 @@ class Workflow(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     schedule_interval_minutes: Mapped[int | None] = mapped_column(Integer)
     next_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     hook_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    # Inbound triggers: what to watch, the newest item handled, and the poller's state.
+    trigger_config: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    trigger_cursor: Mapped[str | None] = mapped_column(String(64))
+    last_polled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    poll_error: Mapped[str | None] = mapped_column(String(300))
     steps: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
     version: Mapped[int] = mapped_column(Integer, default=1)
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(

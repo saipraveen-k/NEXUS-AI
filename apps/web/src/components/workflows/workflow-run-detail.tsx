@@ -33,6 +33,8 @@ export const TRIGGER_LABEL: Record<WorkflowTrigger, string> = {
   manual: "Manual",
   schedule: "Schedule",
   event: "Webhook",
+  inbox: "New email",
+  slack: "Slack message",
 };
 
 export function RunStatusBadge({ status }: { status: WorkflowRunStatus }) {

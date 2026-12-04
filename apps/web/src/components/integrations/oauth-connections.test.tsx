@@ -17,6 +17,8 @@ const USER: UserMe = {
   id: "6f1c1a5e-6c3e-4c51-9d7a-0d8f5c7b2a11",
   email: "ada@example.com",
   full_name: "Ada Lovelace",
+  email_verified: true,
+  mfa_enabled: false,
   created_at: "2026-12-02T09:00:00Z",
   memberships: [],
 };
@@ -221,5 +223,16 @@ describe("OAuthConnections", () => {
     expect(history).toHaveTextContent("Refunds and credits skipped1");
     expect(history).not.toHaveTextContent("Transactions already imported");
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("connects Microsoft 365 through Microsoft's sign-in page", async () => {
+    const url = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?state=s";
+    mockApi([{ ...SLACK_AVAILABLE, key: "microsoft_365", name: "Microsoft 365" }], {
+      authorize_url: url,
+    });
+    renderAs("admin");
+    expect(await screen.findByText(/search and read Outlook mail/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Connect Microsoft 365" }));
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledWith(url));
   });
 });

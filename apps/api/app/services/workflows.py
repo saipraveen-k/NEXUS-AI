@@ -27,6 +27,7 @@ from app.models.workflow import (
 )
 from app.schemas.tasks import PersonRef
 from app.schemas.workflows import (
+    TriggerConfig,
     WorkflowCreate,
     WorkflowOut,
     WorkflowRunDetail,
@@ -34,6 +35,7 @@ from app.schemas.workflows import (
     WorkflowRunStep,
     WorkflowStep,
     WorkflowUpdate,
+    check_trigger,
 )
 from app.services import audit
 
@@ -104,6 +106,11 @@ async def _to_out(
             if w.trigger_type == WorkflowTrigger.SCHEDULE and w.status == WorkflowStatus.ACTIVE
             else None,
             has_hook=w.hook_token_hash is not None,
+            trigger_config=TriggerConfig.model_validate(w.trigger_config)
+            if w.trigger_config
+            else None,
+            last_polled_at=w.last_polled_at,
+            poll_error=w.poll_error,
             steps=[WorkflowStep.model_validate(s) for s in w.steps],
             version=w.version,
             created_by=_person(people, w.created_by_id),
@@ -160,6 +167,13 @@ async def get_workflow(session: AsyncSession, workflow_id: uuid.UUID) -> Workflo
     return (await _to_out(session, [await _get(session, workflow_id)]))[0]
 
 
+def inbound_baseline(config: TriggerConfig, now: datetime) -> str:
+    """Cursor meaning "only items after now": epoch ms for email, a Slack ts for Slack."""
+    if config.provider == "slack":
+        return f"{now.timestamp():.6f}"
+    return str(int(now.timestamp() * 1000))
+
+
 async def create_workflow(
     session: AsyncSession,
     *,
@@ -186,6 +200,8 @@ async def create_workflow(
         if data.schedule_interval_minutes
         else None,
         hook_token_hash=token_hash,
+        trigger_config=data.trigger_config.model_dump() if data.trigger_config else None,
+        trigger_cursor=inbound_baseline(data.trigger_config, now) if data.trigger_config else None,
         steps=_dump_steps(data.steps),
         version=1,
         created_by_id=org.principal.user_id,
@@ -245,6 +261,33 @@ async def update_workflow(
     interval = data.schedule_interval_minutes or workflow.schedule_interval_minutes
     if trigger == WorkflowTrigger.SCHEDULE and interval is None:
         raise ConflictError("Scheduled workflows need an interval.")
+    inbound = trigger in (WorkflowTrigger.INBOX, WorkflowTrigger.SLACK)
+    config = data.trigger_config or (
+        TriggerConfig.model_validate(workflow.trigger_config)
+        if inbound and workflow.trigger_config and trigger == workflow.trigger_type
+        else None
+    )
+    try:
+        check_trigger(trigger, interval, config)
+    except ValueError as exc:
+        raise ConflictError(str(exc)) from exc
+    restart_watch = inbound and (
+        trigger != workflow.trigger_type
+        or (config is not None and config.model_dump() != workflow.trigger_config)
+        or (data.status == WorkflowStatus.ACTIVE and workflow.status != WorkflowStatus.ACTIVE)
+    )
+    if restart_watch and config is not None:
+        # Start watching from now: nothing that arrived earlier (or while paused) triggers.
+        if config.model_dump() != workflow.trigger_config:
+            changed.append("trigger_config")
+        workflow.trigger_config = config.model_dump()
+        workflow.trigger_cursor = inbound_baseline(config, now)
+        workflow.poll_error = None
+        workflow.last_polled_at = None
+    elif not inbound:
+        workflow.trigger_config = None
+        workflow.trigger_cursor = None
+        workflow.poll_error = None
     reschedule = False
     if trigger != workflow.trigger_type:
         changed.append("trigger_type")

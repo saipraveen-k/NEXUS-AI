@@ -9,7 +9,7 @@ Delivery is phase by phase and task by task. Module `phase` values in
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
 | 001  | Monorepo, pnpm/Turbo, Next.js shell + design system, FastAPI foundation, PostgreSQL/pgvector, Redis, Docker Compose, health endpoints, lint/test, docs                                                                   | **Done** |
 | 002  | Authentication (argon2id, JWT + rotating refresh sessions), organizations and onboarding, RBAC, PostgreSQL RLS tenant isolation, audit log, members/settings/audit UI                                                    | **Done** |
-| —    | Email verification, password reset                                                                                                                                                                                       | Planned  |
+| —    | Email verification, password reset and change (SMTP email with honest delivery status), optional verified-email requirement for invitations                                                                              | **Done** |
 | 003  | Claude provider (refusal fallbacks, effort), model catalog, tool framework and action-level policy engine, versioned agent registry with RLS, 10 agent templates, agent studio UI, real test runs, usage records         | **Done** |
 | 004  | Agent runtime (policy-checked tool loop, Supervisor delegation, limits, cancellation), durable background worker, tasks/runs/tool-calls/events with RLS, tasks API, AI Command Center, Tasks page, live dashboard counts | **Done** |
 | 005  | Approval gateway (payload-hash-bound approvals, expiry, idempotent execution), Level 1 org policy, signed outbound webhooks with SSRF guard, drafts, integrations catalog, Approvals inbox UI                            | **Done** |
@@ -46,20 +46,25 @@ Delivery is phase by phase and task by task. Module `phase` values in
 
 ## Phase 4: Integrations
 
-| Scope                                                                                                                               | Status                              |
-| ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| Signed outbound webhooks through the approval gateway (Task 005)                                                                    | **Done**                            |
-| OAuth connection framework: single-use state, PKCE, encrypted tokens, refresh, revoke on disconnect, honest status with setup steps | **Done**                            |
-| Google Workspace: Gmail search/read, send with approval; Calendar list, create with approval                                        | **Done** (needs a Google OAuth app) |
-| Slack: list and read channels, post with approval                                                                                   | **Done** (needs a Slack app)        |
-| Connected Apps page: connect, reconnect, disconnect, granted permissions                                                            | **Done**                            |
-| Microsoft 365, WhatsApp Business                                                                                                    | Planned                             |
-| HubSpot import: contacts and deals into the CRM, add and fill only                                                                  | **Done** (needs a HubSpot app)      |
-| QuickBooks Online import: payments, sales receipts, purchases into the ledger                                                       | **Done** (needs an Intuit app)      |
-| Xero; scheduled or two-way CRM/accounting sync                                                                                      | Planned                             |
-| Inbound sync (new email or Slack message triggers a workflow)                                                                       | Planned                             |
+| Scope                                                                                                                               | Status                                 |
+| ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Signed outbound webhooks through the approval gateway (Task 005)                                                                    | **Done**                               |
+| OAuth connection framework: single-use state, PKCE, encrypted tokens, refresh, revoke on disconnect, honest status with setup steps | **Done**                               |
+| Google Workspace: Gmail search/read, send with approval; Calendar list, create with approval                                        | **Done** (needs a Google OAuth app)    |
+| Slack: list and read channels, post with approval                                                                                   | **Done** (needs a Slack app)           |
+| Connected Apps page: connect, reconnect, disconnect, granted permissions                                                            | **Done**                               |
+| Microsoft 365: Outlook mail search/read, send with approval; calendar list, create with approval                                    | **Done** (needs a Microsoft Entra app) |
+| WhatsApp Business                                                                                                                   | Planned                                |
+| HubSpot import: contacts and deals into the CRM, add and fill only                                                                  | **Done** (needs a HubSpot app)         |
+| QuickBooks Online import: payments, sales receipts, purchases into the ledger                                                       | **Done** (needs an Intuit app)         |
+| Xero; scheduled or two-way CRM/accounting sync                                                                                      | Planned                                |
+| Inbound triggers: a new Gmail/Outlook email or Slack channel message starts a workflow (polled)                                     | **Done** (needs the connection)        |
 
 ## Phase 5: Enterprise and commercialization
 
-Plans, billing, usage limits, advanced RBAC, SSO, enterprise administration, industry templates,
-production hardening.
+| Scope                                                                                                            | Status   |
+| ---------------------------------------------------------------------------------------------------------------- | -------- |
+| Hardening: JWT signing-key rotation, credential re-encryption command, API security headers, API-wide rate limit | **Done** |
+| Plans, billing and usage limits per plan                                                                         | Planned  |
+| MFA, SSO (SAML/OIDC), advanced RBAC, enterprise administration                                                   | Planned  |
+| Industry templates; backups and restore drills; envelope encryption with a KMS                                   | Planned  |

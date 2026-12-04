@@ -19,6 +19,8 @@ const USER: UserMe = {
   id: "6f1c1a5e-6c3e-4c51-9d7a-0d8f5c7b2a11",
   email: "ada@example.com",
   full_name: "Ada",
+  email_verified: true,
+  mfa_enabled: false,
   created_at: "2026-12-02T09:00:00Z",
   memberships: [],
 };

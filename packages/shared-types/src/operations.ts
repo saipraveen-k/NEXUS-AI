@@ -51,7 +51,7 @@ export const workflowHealthSchema = z.object({
   id: z.uuid(),
   name: z.string(),
   status: z.enum(["active", "paused"]),
-  trigger_type: z.enum(["manual", "schedule", "event"]),
+  trigger_type: z.enum(["manual", "schedule", "event", "inbox", "slack"]),
   schedule_interval_minutes: z.number().int().nullable(),
   next_run_at: isoDateTime.nullable(),
   schedule_late: z.boolean(),

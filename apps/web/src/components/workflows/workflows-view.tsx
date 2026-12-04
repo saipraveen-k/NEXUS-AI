@@ -1,12 +1,14 @@
 "use client";
 
-import { describeInterval, roleAtLeast, type Workflow } from "@nexus/shared-types";
+import { describeInterval, describeTrigger, roleAtLeast, type Workflow } from "@nexus/shared-types";
 import {
   Check,
   Clock,
   Copy,
   Hand,
   Loader2,
+  Mail,
+  MessageSquare,
   MoreHorizontal,
   Pause,
   Pencil,
@@ -208,6 +210,14 @@ function TriggerBadge({ workflow }: { workflow: Workflow }) {
       </Badge>
     );
   }
+  if (workflow.trigger_type === "inbox" || workflow.trigger_type === "slack") {
+    const Icon = workflow.trigger_type === "inbox" ? Mail : MessageSquare;
+    return (
+      <Badge>
+        <Icon aria-hidden /> {describeTrigger(workflow)}
+      </Badge>
+    );
+  }
   return (
     <Badge>
       <Hand aria-hidden /> Manual
@@ -337,7 +347,23 @@ function WorkflowCard({
               Next {formatRelative(workflow.next_run_at)}
             </span>
           ) : null}
+          {(workflow.trigger_type === "inbox" || workflow.trigger_type === "slack") && !paused ? (
+            <span>
+              {workflow.last_polled_at
+                ? `Checked ${formatRelative(workflow.last_polled_at)}`
+                : "Not checked yet"}
+            </span>
+          ) : null}
         </div>
+        {workflow.poll_error ? (
+          <p
+            role="status"
+            className="flex items-start gap-1.5 rounded-md border border-warning/40 bg-warning-subtle p-2 text-xs text-fg"
+          >
+            <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0 text-warning" />
+            <span>Can&apos;t check for new messages: {workflow.poll_error}</span>
+          </p>
+        ) : null}
 
         {error ? <FormAlert>{error.message}</FormAlert> : null}
         {confirmDelete ? (

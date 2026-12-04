@@ -1,8 +1,10 @@
-"""OAuth 2.0 clients for third-party providers (Google Workspace, Slack, HubSpot, QuickBooks).
+"""OAuth 2.0 clients for third-party providers.
+
+Google Workspace, Microsoft 365, Slack, HubSpot and QuickBooks.
 
 Security:
 * Authorization uses a random, single-use ``state`` (stored server-side, bound to the user and
-  organization that started it, 10-minute lifetime) and, for Google, PKCE (S256).
+  organization that started it, 10-minute lifetime) and, for Google and Microsoft, PKCE (S256).
 * Client secrets and tokens stay on the API server; tokens are stored Fernet-encrypted.
 * Only fixed, documented provider endpoints are called, with redirects disabled.
 * Provider error bodies are never shown verbatim; callers get a short, safe message.
@@ -97,6 +99,30 @@ GOOGLE = Provider(
     client_secret_env="GOOGLE_OAUTH_CLIENT_SECRET",  # noqa: S106 - an env var name
 )
 
+# Multi-tenant ("common") endpoint: work, school and personal Microsoft accounts.
+MICROSOFT = Provider(
+    key="microsoft_365",
+    name="Microsoft 365",
+    authorize_url="https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+    token_url="https://login.microsoftonline.com/common/oauth2/v2.0/token",  # noqa: S106
+    # Microsoft has no endpoint for an app to revoke one grant; users remove the app at
+    # https://myapps.microsoft.com (or account.live.com/consent for personal accounts).
+    revoke_url=None,
+    scopes=(
+        "openid",
+        "email",
+        "offline_access",
+        "User.Read",
+        "Mail.Read",
+        "Mail.Send",
+        "Calendars.ReadWrite",
+    ),
+    scope_separator=" ",
+    pkce=True,
+    client_id_env="MICROSOFT_OAUTH_CLIENT_ID",
+    client_secret_env="MICROSOFT_OAUTH_CLIENT_SECRET",  # noqa: S106
+)
+
 SLACK = Provider(
     key="slack",
     name="Slack",
@@ -137,8 +163,21 @@ QUICKBOOKS = Provider(
     basic_auth=True,
 )
 
-PROVIDERS: dict[str, Provider] = {p.key: p for p in (GOOGLE, SLACK, HUBSPOT, QUICKBOOKS)}
+PROVIDERS: dict[str, Provider] = {p.key: p for p in (GOOGLE, MICROSOFT, SLACK, HUBSPOT, QUICKBOOKS)}
 HUBSPOT_API = "https://api.hubapi.com"
+GRAPH_API = "https://graph.microsoft.com/v1.0"
+# Scopes granted implicitly or not echoed back by every provider.
+IMPLICIT_SCOPES = frozenset({"openid", "email", "offline_access", "profile"})
+
+
+def _scopes(provider: Provider, raw: Any) -> list[str]:
+    scopes = [s for s in str(raw or "").split(" ") if s]
+    if provider.key == "microsoft_365":
+        # Microsoft may return Graph scopes as full URLs; store the short names we request.
+        scopes = [s.removeprefix("https://graph.microsoft.com/") for s in scopes]
+    return scopes
+
+
 _REALM = re.compile(r"^[0-9]{1,30}$")
 
 
@@ -300,6 +339,18 @@ async def exchange_code(
                 account_id=realm_id,
                 account_name=str(company.get("CompanyName") or f"Company {realm_id}"),
             )
+        if provider.key == "microsoft_365":
+            me = await _get_json(http, f"{GRAPH_API}/me", access_token, "Microsoft account")
+            if not me.get("id"):
+                raise ProviderError("Could not read the Microsoft account.")
+            return Grant(
+                access_token=access_token,
+                refresh_token=refresh_token,
+                expires_at=_expiry(body),
+                scopes=_scopes(provider, body.get("scope")),
+                account_id=str(me["id"]),
+                account_name=str(me.get("mail") or me.get("userPrincipalName") or me["id"]),
+            )
         identity = await _get_json(
             http,
             "https://openidconnect.googleapis.com/v1/userinfo",
@@ -324,6 +375,8 @@ async def refresh(provider: Provider, settings: Settings, *, refresh_token: str)
     if creds is None:
         raise ProviderError(f"{provider.name} is not configured on this server.")
     data = {"grant_type": "refresh_token", "refresh_token": refresh_token}
+    if provider.key == "microsoft_365":
+        data["scope"] = " ".join(provider.scopes)
     if provider.key == "hubspot":
         data["redirect_uri"] = provider.redirect_uri(settings)
     async with client(settings) as http:
@@ -341,7 +394,7 @@ async def refresh(provider: Provider, settings: Settings, *, refresh_token: str)
         # Intuit and HubSpot may rotate the refresh token; the new one must be kept.
         refresh_token=body.get("refresh_token"),
         expires_at=_expiry(body),
-        scopes=[s for s in str(body.get("scope", "")).split(" ") if s],
+        scopes=_scopes(provider, body.get("scope")),
         account_id="",
         account_name="",
     )

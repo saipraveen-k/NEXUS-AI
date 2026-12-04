@@ -1,4 +1,4 @@
-"""OAuth connections (Google Workspace, Slack, HubSpot, QuickBooks) and their imports.
+"""OAuth connections (Google Workspace, Microsoft 365, Slack, HubSpot, QuickBooks), imports.
 
 Admins connect, disconnect and start imports; any member can read the import history.
 Connecting returns the provider's authorization URL; the
@@ -140,7 +140,7 @@ async def callback(
     except ProviderError as exc:
         log.warning("integration.connect_failed", provider=provider, reason=exc.message)
         return _back(settings, provider=provider, error="provider")
-    missing = [s for s in spec.scopes if s not in grant.scopes and s not in ("openid", "email")]
+    missing = [s for s in spec.scopes if s not in grant.scopes and s not in oauth.IMPLICIT_SCOPES]
     async with tenant_session(
         factory, user_id=principal.user_id, organization_id=org.organization_id
     ) as session:

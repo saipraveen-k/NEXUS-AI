@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { roleAtLeast, signUpSchema, userMeSchema } from "./auth";
+import {
+  changePasswordSchema,
+  emailDeliveryNote,
+  formatTotpSecret,
+  loginResultSchema,
+  mfaCodeFormSchema,
+  resetPasswordSchema,
+  roleAtLeast,
+  signUpSchema,
+  userMeSchema,
+} from "./auth";
 
 describe("signUpSchema", () => {
   it("enforces the API's password length policy", () => {
@@ -39,5 +49,49 @@ describe("userMeSchema", () => {
       ],
     });
     expect(parsed.memberships[0]?.role).toBe("owner");
+  });
+});
+
+describe("password forms", () => {
+  it("require matching, policy-compliant passwords", () => {
+    const ok = "a long passphrase";
+    expect(resetPasswordSchema.safeParse({ password: ok, confirm: ok }).success).toBe(true);
+    expect(resetPasswordSchema.safeParse({ password: ok, confirm: "other" }).success).toBe(false);
+    expect(resetPasswordSchema.safeParse({ password: "short", confirm: "short" }).success).toBe(
+      false,
+    );
+    expect(
+      changePasswordSchema.safeParse({ current_password: "", password: ok, confirm: ok }).success,
+    ).toBe(false);
+  });
+
+  it("is honest about email delivery", () => {
+    expect(emailDeliveryNote("smtp")).toBeNull();
+    expect(emailDeliveryNote("log")).toMatch(/API log/);
+    expect(emailDeliveryNote("off")).toMatch(/no email can be sent/);
+  });
+});
+
+describe("two-factor sign-in", () => {
+  it("tells a finished sign-in from one that needs a code", () => {
+    const needsCode = loginResultSchema.parse({
+      mfa_required: true,
+      challenge_token: "abc",
+      expires_in_seconds: 300,
+    });
+    expect("mfa_required" in needsCode).toBe(true);
+  });
+
+  it("accepts authenticator and recovery codes only", () => {
+    const ok = (code: string) => mfaCodeFormSchema.safeParse({ code }).success;
+    expect(ok("123456")).toBe(true);
+    expect(ok("123 456")).toBe(true);
+    expect(ok("k7m2-x9qp-4rtw")).toBe(true);
+    expect(ok("12345")).toBe(false);
+    expect(ok("hello")).toBe(false);
+  });
+
+  it("groups the setup key for typing", () => {
+    expect(formatTotpSecret("JBSWY3DPEHPK3PXP")).toBe("JBSW Y3DP EHPK 3PXP");
   });
 });

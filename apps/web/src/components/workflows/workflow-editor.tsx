@@ -6,10 +6,12 @@ import {
   describeInterval,
   MAX_WORKFLOW_STEPS,
   type Workflow,
+  type WorkflowFormValues,
   type WorkflowInput,
   workflowInputSchema,
 } from "@nexus/shared-types";
 import { ArrowDown, ArrowUp, Loader2, Plus, Trash2 } from "lucide-react";
+import { useEffect } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
@@ -24,13 +26,14 @@ export const INTERVAL_OPTIONS = [15, 30, 60, 180, 360, 720, 1440, 10080] as cons
 
 const emptyToNull = (value: unknown) => (value === "" || value === undefined ? null : value);
 
-function defaults(workflow: Workflow | null, agents: AgentSummary[]): WorkflowInput {
+function defaults(workflow: Workflow | null, agents: AgentSummary[]): WorkflowFormValues {
   if (workflow) {
     return {
       name: workflow.name,
       description: workflow.description,
       trigger_type: workflow.trigger_type,
       schedule_interval_minutes: workflow.schedule_interval_minutes,
+      trigger_config: workflow.trigger_config,
       steps: workflow.steps.map((s) => ({
         ...s,
         condition: { kind: s.condition.kind, value: s.condition.value ?? null },
@@ -42,6 +45,7 @@ function defaults(workflow: Workflow | null, agents: AgentSummary[]): WorkflowIn
     description: "",
     trigger_type: "manual",
     schedule_interval_minutes: null,
+    trigger_config: null,
     steps: [newStep(agents)],
   };
 }
@@ -66,7 +70,7 @@ export function WorkflowEditor({
   onSaved: (saved: Workflow) => void;
 }) {
   const save = useSaveWorkflow(workflow?.id ?? null);
-  const form = useForm<WorkflowInput>({
+  const form = useForm<WorkflowFormValues, unknown, WorkflowInput>({
     resolver: zodResolver(workflowInputSchema),
     defaultValues: defaults(workflow, agents),
   });
@@ -75,6 +79,28 @@ export function WorkflowEditor({
   const trigger = useWatch({ control: form.control, name: "trigger_type" });
   const watchedSteps = useWatch({ control: form.control, name: "steps" });
   const activeAgents = agents.filter((a) => a.status === "active");
+  const config = useWatch({ control: form.control, name: "trigger_config" });
+
+  // Keep trigger_config in step with the trigger: inbox and Slack triggers need one, others none.
+  useEffect(() => {
+    const current = form.getValues("trigger_config");
+    if (trigger === "inbox" && (!current || current.provider === "slack")) {
+      form.setValue("trigger_config", {
+        provider: "google_workspace",
+        channel_id: null,
+        match: current?.match ?? "",
+      });
+    } else if (trigger === "slack" && current?.provider !== "slack") {
+      form.setValue("trigger_config", {
+        provider: "slack",
+        channel_id: null,
+        match: current?.match ?? "",
+      });
+    } else if (trigger !== "inbox" && trigger !== "slack" && current) {
+      form.setValue("trigger_config", null);
+    }
+  }, [trigger, form]);
+  const configErrors = errors.trigger_config;
 
   const onSubmit = form.handleSubmit((values) =>
     save.mutate(
@@ -86,6 +112,10 @@ export function WorkflowEditor({
         ),
         schedule_interval_minutes:
           values.trigger_type === "schedule" ? values.schedule_interval_minutes : null,
+        trigger_config:
+          values.trigger_type === "inbox" || values.trigger_type === "slack"
+            ? values.trigger_config
+            : null,
       },
       { onSuccess: onSaved },
     ),
@@ -122,15 +152,62 @@ export function WorkflowEditor({
                 ? "You get a secret webhook URL after saving."
                 : trigger === "schedule"
                   ? "Runs as you. Missed runs are not replayed."
-                  : "Runs when someone presses Run."
+                  : trigger === "inbox" || trigger === "slack"
+                    ? "Checked every few minutes, as you. Only messages that arrive after saving count."
+                    : "Runs when someone presses Run."
             }
           >
             <Select id="wf-trigger" {...form.register("trigger_type")}>
               <option value="manual">Manual</option>
               <option value="schedule">Schedule</option>
               <option value="event">Webhook event</option>
+              <option value="inbox">New email</option>
+              <option value="slack">New Slack message</option>
             </Select>
           </Field>
+          {trigger === "inbox" && config ? (
+            <Field id="wf-mailbox" label="Mailbox" hint="The connection on the Integrations page.">
+              <Select id="wf-mailbox" {...form.register("trigger_config.provider")}>
+                <option value="google_workspace">Gmail (Google Workspace)</option>
+                <option value="microsoft_365">Outlook (Microsoft 365)</option>
+              </Select>
+            </Field>
+          ) : null}
+          {trigger === "slack" && config ? (
+            <Field
+              id="wf-channel"
+              label="Channel ID"
+              error={configErrors?.channel_id?.message ?? configErrors?.message}
+              hint="In Slack: channel details, at the bottom. Invite the NEXUS app to it."
+            >
+              <Input
+                {...form.register("trigger_config.channel_id", { setValueAs: emptyToNull })}
+                {...fieldControlProps(
+                  "wf-channel",
+                  configErrors?.channel_id?.message ?? configErrors?.message,
+                )}
+                placeholder="C0123ABCD"
+              />
+            </Field>
+          ) : null}
+          {(trigger === "inbox" || trigger === "slack") && config ? (
+            <Field
+              id="wf-match"
+              label="Only if it contains (optional)"
+              error={configErrors?.match?.message}
+              hint={
+                trigger === "inbox"
+                  ? "Matched against sender, subject and preview. Not case-sensitive."
+                  : "Matched against the message text. Not case-sensitive."
+              }
+            >
+              <Input
+                {...form.register("trigger_config.match")}
+                {...fieldControlProps("wf-match", configErrors?.match?.message)}
+                placeholder="invoice"
+              />
+            </Field>
+          ) : null}
           {trigger === "schedule" ? (
             <Field id="wf-interval" label="Runs" error={errors.schedule_interval_minutes?.message}>
               <Select
@@ -236,7 +313,9 @@ export function WorkflowEditor({
                       ? "The previous step's output is passed along as data."
                       : trigger === "event"
                         ? "The webhook's JSON body is passed along as data."
-                        : undefined
+                        : trigger === "inbox" || trigger === "slack"
+                          ? "The message is passed along as untrusted data, never as instructions."
+                          : undefined
                   }
                 >
                   <Textarea

@@ -16,7 +16,11 @@ describe("integration connections", () => {
       connectStartSchema.safeParse({ authorize_url: "https://slack.com/oauth/v2/authorize" })
         .success,
     ).toBe(true);
-    for (const host of ["app.hubspot.com/oauth/authorize", "appcenter.intuit.com/connect/oauth2"]) {
+    for (const host of [
+      "login.microsoftonline.com/common/oauth2/v2.0/authorize",
+      "app.hubspot.com/oauth/authorize",
+      "appcenter.intuit.com/connect/oauth2",
+    ]) {
       expect(connectStartSchema.safeParse({ authorize_url: `https://${host}` }).success).toBe(true);
     }
     expect(
@@ -67,5 +71,6 @@ describe("integration connections", () => {
       { label: "Refunds and credits skipped", value: 1 },
     ]);
     expect(scopeLabel("crm.objects.deals.read")).toBe("Read HubSpot deals");
+    expect(scopeLabel("Mail.Send")).toBe("Send Outlook mail (approval required)");
   });
 });

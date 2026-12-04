@@ -2,7 +2,9 @@
 
 - Passwords: argon2id (argon2-cffi defaults: t=3, m=64 MiB, p=4).
 - Access tokens: short-lived HS256 JWTs bound to a server-side session (``sid``),
-  so revoking the session invalidates the token immediately.
+  so revoking the session invalidates the token immediately. The header's ``kid`` is a
+  fingerprint of the signing secret, so the secret can be rotated: new tokens use the current
+  secret while tokens signed with a listed previous secret stay valid until they expire.
 - Refresh tokens: 384-bit random opaque strings; only their SHA-256 is stored.
 """
 
@@ -74,6 +76,11 @@ class AccessTokenClaims:
     expires_at: datetime
 
 
+def key_id(secret: str) -> str:
+    """A public fingerprint of a signing secret (not reversible to the secret)."""
+    return hashlib.sha256(b"nexus-jwt-kid:" + secret.encode()).hexdigest()[:16]
+
+
 def create_access_token(
     *,
     user_id: uuid.UUID,
@@ -94,14 +101,30 @@ def create_access_token(
         "exp": issued_at + timedelta(seconds=ttl_seconds),
         "jti": uuid.uuid4().hex,
     }
-    return jwt.encode(payload, secret, algorithm=JWT_ALGORITHM)
+    return jwt.encode(payload, secret, algorithm=JWT_ALGORITHM, headers={"kid": key_id(secret)})
 
 
-def decode_access_token(token: str, *, secret: str, issuer: str) -> AccessTokenClaims:
+def _verification_secret(token: str, secret: str, previous: tuple[str, ...]) -> str:
+    try:
+        kid = jwt.get_unverified_header(token).get("kid")
+    except jwt.PyJWTError as exc:
+        raise InvalidTokenError(type(exc).__name__) from exc
+    if kid is None:
+        return secret  # issued before key IDs; only the current secret applies
+    for candidate in (secret, *previous):
+        if isinstance(kid, str) and secrets.compare_digest(kid, key_id(candidate)):
+            return candidate
+    raise InvalidTokenError("unknown signing key")
+
+
+def decode_access_token(
+    token: str, *, secret: str, issuer: str, previous_secrets: tuple[str, ...] = ()
+) -> AccessTokenClaims:
+    verify_with = _verification_secret(token, secret, previous_secrets)
     try:
         payload = jwt.decode(
             token,
-            secret,
+            verify_with,
             algorithms=[JWT_ALGORITHM],  # explicit allowlist: rejects "none" and alg confusion
             audience=ACCESS_TOKEN_AUDIENCE,
             issuer=issuer,

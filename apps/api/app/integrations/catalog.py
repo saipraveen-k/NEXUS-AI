@@ -36,7 +36,8 @@ INTEGRATIONS: list[dict[str, Any]] = [
         "key": "microsoft_365",
         "name": "Microsoft 365",
         "category": "Productivity",
-        "description": "Outlook mail, calendar and OneDrive.",
+        "description": "Read and search Outlook mail, read the calendar; sending email and "
+        "creating events always need approval.",
         "requires": ["MICROSOFT_OAUTH_CLIENT_ID", "MICROSOFT_OAUTH_CLIENT_SECRET"],
     },
     {

@@ -18,6 +18,8 @@ const USER: UserMe = {
   id: "6f1c1a5e-6c3e-4c51-9d7a-0d8f5c7b2a11",
   email: "ada@example.com",
   full_name: "Ada Lovelace",
+  email_verified: true,
+  mfa_enabled: false,
   created_at: "2026-12-02T09:00:00Z",
   memberships: [],
 };
@@ -81,9 +83,16 @@ const RUN = {
   finished_at: "2026-12-03T08:01:00Z",
 };
 
-function mockApi({ configured = true }: { configured?: boolean } = {}) {
-  return vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+function mockApi({
+  configured = true,
+  workflows = [WORKFLOW],
+}: { configured?: boolean; workflows?: object[] } = {}) {
+  return vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
     const url = String(input);
+    if (url.endsWith("/workflows") && init?.method === "POST") {
+      const body = JSON.parse(String(init.body)) as object;
+      return Promise.resolve(Response.json({ ...WORKFLOW, ...body }, { status: 201 }));
+    }
     if (url.endsWith("/ai/catalog")) {
       return Promise.resolve(
         Response.json({
@@ -101,7 +110,7 @@ function mockApi({ configured = true }: { configured?: boolean } = {}) {
       );
     }
     if (url.endsWith("/agents")) return Promise.resolve(Response.json([AGENT]));
-    if (url.endsWith("/workflows")) return Promise.resolve(Response.json([WORKFLOW]));
+    if (url.endsWith("/workflows")) return Promise.resolve(Response.json(workflows));
     if (url.includes("/workflow-runs")) return Promise.resolve(Response.json([RUN]));
     return Promise.resolve(Response.json({}, { status: 404 }));
   });
@@ -174,5 +183,61 @@ describe("WorkflowsView", () => {
       ([url, init]) => String(url).endsWith("/workflows") && init?.method === "POST",
     );
     expect(posted).toHaveLength(0);
+  });
+
+  it("shows what an inbound trigger watches and why it can't check", async () => {
+    mockApi({
+      workflows: [
+        {
+          ...WORKFLOW,
+          trigger_type: "slack",
+          schedule_interval_minutes: null,
+          next_run_at: null,
+          trigger_config: { provider: "slack", channel_id: "C0OPS1", match: "refund" },
+          last_polled_at: "2026-12-03T08:00:00Z",
+          poll_error:
+            "Slack refused to read the channel (not_in_channel). Add the app to the channel.",
+        },
+      ],
+    });
+    renderInSession(<WorkflowsView />);
+    expect(
+      await screen.findByText("New Slack message in C0OPS1 containing “refund”"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/Add the app to the channel/);
+  });
+
+  it("creates a Slack-triggered workflow with its channel", async () => {
+    const fetchSpy = mockApi();
+    const user = userEvent.setup();
+    renderInSession(<WorkflowsView />);
+
+    await user.click(await screen.findByRole("button", { name: /new workflow/i }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Name"), "Support triage");
+    await user.selectOptions(within(dialog).getByLabelText("Trigger"), "slack");
+    await user.type(within(dialog).getByLabelText("Step name"), "Triage");
+    await user.type(within(dialog).getByLabelText("Instruction"), "Sort the request.");
+    await user.click(within(dialog).getByRole("button", { name: /create workflow/i }));
+    expect(
+      await within(dialog).findByText("Enter the Slack channel ID to watch."),
+    ).toBeInTheDocument();
+
+    await user.type(within(dialog).getByLabelText("Channel ID"), "C0OPS1");
+    await user.type(within(dialog).getByLabelText("Only if it contains (optional)"), "refund");
+    await user.click(within(dialog).getByRole("button", { name: /create workflow/i }));
+    await vi.waitFor(() => {
+      const posted = fetchSpy.mock.calls.filter(
+        ([url, init]) => String(url).endsWith("/workflows") && init?.method === "POST",
+      );
+      expect(posted).toHaveLength(1);
+      const body = JSON.parse(String(posted[0]?.[1]?.body)) as Record<string, unknown>;
+      expect(body.trigger_type).toBe("slack");
+      expect(body.trigger_config).toEqual({
+        provider: "slack",
+        channel_id: "C0OPS1",
+        match: "refund",
+      });
+    });
   });
 });

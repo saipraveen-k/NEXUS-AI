@@ -37,14 +37,22 @@ Base path: **`/api/v1`**. Outside production, the interactive OpenAPI UI is at `
 
 ## Authentication
 
-| Method & path         | Body                               | Result                                                                                    |
-| --------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------- |
-| `POST /auth/register` | `{email, password, full_name}`     | **201** `{user}` and sets cookies. 409 if the email exists.                               |
-| `POST /auth/login`    | `{email, password}`                | **200** `{user}` and sets cookies. 401 with a generic message. 429 when rate limited.     |
-| `POST /auth/refresh`  | none (uses `nexus_refresh` cookie) | **200** `{user}`, rotated cookies. Reusing an old token → 401 and the session is revoked. |
-| `POST /auth/logout`   | none                               | **204**. Revokes the session and clears cookies.                                          |
+| Method & path                    | Body                                      | Result                                                                                                               |
+| -------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `POST /auth/register`            | `{email, password, full_name}`            | **201** `{user}` and sets cookies. 409 if the email exists.                                                          |
+| `POST /auth/login`               | `{email, password}`                       | **200** `{user}` and sets cookies. 401 with a generic message. 429 when rate limited.                                |
+| `POST /auth/refresh`             | none (uses `nexus_refresh` cookie)        | **200** `{user}`, rotated cookies. Reusing an old token → 401 and the session is revoked.                            |
+| `POST /auth/logout`              | none                                      | **204**. Revokes the session and clears cookies.                                                                     |
+| `GET /auth/options`              | none                                      | `{registration_open, email_delivery: smtp                                                                            | log | off, email_verification_required}` |
+| `POST /auth/verify-email`        | `{token}`                                 | **204**. Marks the address verified. **400** `invalid_link` if used, superseded or expired (48 h). Works signed out. |
+| `POST /auth/verify-email/resend` | signed in                                 | `{sent}`: whether the email was handed to SMTP. Supersedes earlier links. **409** if already verified; 5/hour.       |
+| `POST /auth/password/forgot`     | `{email}`                                 | **202** whether or not the account exists; the email is sent after the response. 3/hour per address, 10/hour per IP. |
+| `POST /auth/password/reset`      | `{token, password}`                       | **204**. New password, email marked verified, **every session signed out**, notice email. Link: single use, 60 min.  |
+| `POST /auth/password/change`     | signed in, `{current_password, password}` | `{other_sessions_signed_out}`; this device stays signed in. **400** `wrong_password`. Notice email.                  |
 
-Tokens are **never** returned in response bodies.
+Tokens are **never** returned in response bodies. `/users/me` includes `email_verified`. With
+`REQUIRE_EMAIL_VERIFICATION=true`, accepting an invitation needs a verified address (**403**
+`email_unverified`).
 
 ## Users
 
@@ -128,32 +136,37 @@ TypeScript mirrors of these schemas live in `packages/shared-types/src/`.
 `/integrations` (catalog with honest connection status, webhook endpoints, drafts). See
 `docs/security/README.md` for the approval gateway's guarantees.
 
-### OAuth connections (Google Workspace, Slack, HubSpot, QuickBooks)
+### OAuth connections (Google Workspace, Microsoft 365, Slack, HubSpot, QuickBooks)
 
 `GET /integrations` lists every integration with `status`: `connected`, `available` (the OAuth
 app is configured; an admin can connect), `error` (the provider rejected the stored access;
 reconnect), `not_configured` (`detail` gives the setup steps and the redirect URI) or `planned`
-(not built yet: Microsoft 365, WhatsApp Business). OAuth entries add
+(not built yet: WhatsApp Business). OAuth entries add
 `oauth: true`, `account_name`, granted `scopes` and `connected_at`. Tokens are never returned.
 
-| Method & path                                 | Who   | Result                                                                                                                                                                                                                                                                                                                                                       |
-| --------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `POST /integrations/{provider}/connect`       | Admin | `{authorize_url}` for `google_workspace`, `slack`, `hubspot` or `quickbooks`. 409 `not_configured` without the OAuth app; 503 without `CREDENTIALS_ENCRYPTION_KEY`.                                                                                                                                                                                          |
-| `GET /integrations/oauth/{provider}/callback` | —     | The provider's redirect. Checks the single-use state (10 minutes, bound to the admin and organization that started it), exchanges the code (PKCE for Google), stores the tokens encrypted and redirects (303) to `{PUBLIC_WEB_URL}/integrations?connected=<provider>` or `?error=<code>` (`invalid_state`, `denied`, `signed_out`, `forbidden`, `provider`). |
-| `DELETE /integrations/{provider}`             | Admin | Deletes the stored tokens and asks the provider to revoke them: `{revoked_by_provider}`. 404 if not connected.                                                                                                                                                                                                                                               |
+| Method & path                                 | Who   | Result                                                                                                                                                                                                                                                                                                                                                                     |
+| --------------------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /integrations/{provider}/connect`       | Admin | `{authorize_url}` for `google_workspace`, `microsoft_365`, `slack`, `hubspot` or `quickbooks`. 409 `not_configured` without the OAuth app; 503 without `CREDENTIALS_ENCRYPTION_KEY`.                                                                                                                                                                                       |
+| `GET /integrations/oauth/{provider}/callback` | —     | The provider's redirect. Checks the single-use state (10 minutes, bound to the admin and organization that started it), exchanges the code (PKCE for Google and Microsoft), stores the tokens encrypted and redirects (303) to `{PUBLIC_WEB_URL}/integrations?connected=<provider>` or `?error=<code>` (`invalid_state`, `denied`, `signed_out`, `forbidden`, `provider`). |
+| `DELETE /integrations/{provider}`             | Admin | Deletes the stored tokens and asks the provider to revoke them: `{revoked_by_provider}`. 404 if not connected.                                                                                                                                                                                                                                                             |
 
 Agent tools (add them to an agent's allowlist; they work once an admin connects the account):
 
-| Tool                    | Level | What it does                                                                                                                            |
-| ----------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `gmail.search`          | 0     | Gmail search; sender, recipients, subject, date, snippet.                                                                               |
-| `gmail.read`            | 0     | One message's headers and plain-text body (HTML is reduced to text).                                                                    |
-| `gmail.send`            | 2     | Plain-text email. Approval required; `Message-ID` is derived from the approval id.                                                      |
-| `calendar.list_events`  | 0     | Upcoming events on the primary calendar.                                                                                                |
-| `calendar.create_event` | 2     | Event with optional attendees and invitations. Approval required; the event id is the approval id, so a retry can't create a duplicate. |
-| `slack.list_channels`   | 0     | Channels and whether the app is in them.                                                                                                |
-| `slack.read_channel`    | 0     | Recent messages in a channel the app was added to.                                                                                      |
-| `slack.post_message`    | 2     | Post as the app. Approval required.                                                                                                     |
+| Tool                    | Level | What it does                                                                                                                                         |
+| ----------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gmail.search`          | 0     | Gmail search; sender, recipients, subject, date, snippet.                                                                                            |
+| `gmail.read`            | 0     | One message's headers and plain-text body (HTML is reduced to text).                                                                                 |
+| `gmail.send`            | 2     | Plain-text email. Approval required; `Message-ID` is derived from the approval id.                                                                   |
+| `calendar.list_events`  | 0     | Upcoming events on the primary calendar.                                                                                                             |
+| `calendar.create_event` | 2     | Event with optional attendees and invitations. Approval required; the event id is the approval id, so a retry can't create a duplicate.              |
+| `outlook.search_mail`   | 0     | Outlook mail search; sender, recipients, subject, date, preview.                                                                                     |
+| `outlook.read_mail`     | 0     | One message's headers and plain-text body.                                                                                                           |
+| `outlook.send_mail`     | 2     | Plain-text email. Approval required; the approval id is stored on the message and Sent Items/Drafts are checked first, so a retry never sends twice. |
+| `outlook.list_events`   | 0     | Upcoming events on the Outlook calendar (UTC).                                                                                                       |
+| `outlook.create_event`  | 2     | Event with optional attendees (Outlook sends invitations). Approval required; Graph's `transactionId` is the approval id.                            |
+| `slack.list_channels`   | 0     | Channels and whether the app is in them.                                                                                                             |
+| `slack.read_channel`    | 0     | Recent messages in a channel the app was added to.                                                                                                   |
+| `slack.post_message`    | 2     | Post as the app. Approval required.                                                                                                                  |
 
 Access tokens are refreshed automatically shortly before they expire; a rotated refresh token
 (Intuit, HubSpot) is stored at once. If the provider rejects the refresh token, the connection
@@ -197,21 +210,40 @@ Organization-scoped with `X-Organization-ID`. Computed in SQL from recorded rows
 Organization-scoped with `X-Organization-ID`, except the inbound webhook. Each step runs as an
 ordinary task, so tool policy and approvals apply.
 
-| Method & path                            | Who                        | Result                                                                                                                                                                                                                                                                                                |
-| ---------------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /workflows`, `GET /workflows/{id}`  | Anyone                     | Definitions with trigger, next scheduled run and last run status                                                                                                                                                                                                                                      |
-| `POST /workflows`                        | Admin                      | **201**. `trigger_type` is `manual`, `schedule` (with `schedule_interval_minutes`, 15–10080) or `event`. 1–10 steps of `{name, agent_id, instruction, condition}`; `condition.kind` is `always`, `previous_contains` or `previous_not_contains` with `value`. Event workflows return `hook_url` once. |
-| `PATCH /workflows/{id}`                  | Admin                      | Edit, pause (`status: "paused"`) or resume. Changing steps bumps `version`.                                                                                                                                                                                                                           |
-| `DELETE /workflows/{id}`                 | Admin                      | **204**; **409** while a run is in progress                                                                                                                                                                                                                                                           |
-| `POST /workflows/{id}/hook-token`        | Admin                      | New webhook URL (returned once); the old one stops working                                                                                                                                                                                                                                            |
-| `POST /workflows/{id}/runs` `{payload?}` | Member                     | **202**. Runs now as you, even while paused. **503** if Claude is not configured.                                                                                                                                                                                                                     |
-| `GET /workflow-runs?workflow_id=`        | Anyone                     | Recent runs                                                                                                                                                                                                                                                                                           |
-| `GET /workflow-runs/{run_id}`            | Anyone                     | Run with each step's state (`pending`, `skipped` with reason, or its task's status), result and task id                                                                                                                                                                                               |
-| `POST /workflow-runs/{run_id}/cancel`    | The run's person, or admin | Cancels the run and its current task                                                                                                                                                                                                                                                                  |
-| `POST /hooks/workflows/{token}`          | Secret URL                 | **202** `{run_id}`. Body: a JSON object up to 16 KB, passed to agents as untrusted data. **404** unknown, **409** paused, **429** over 30/min, **503** without Claude.                                                                                                                                |
+| Method & path                            | Who                        | Result                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /workflows`, `GET /workflows/{id}`  | Anyone                     | Definitions with trigger, next scheduled run and last run status                                                                                                                                                                                                                                                                                           |
+| `POST /workflows`                        | Admin                      | **201**. `trigger_type` is `manual`, `schedule` (with `schedule_interval_minutes`, 15–10080), `event`, `inbox` or `slack` (with `trigger_config`, see below). 1–10 steps of `{name, agent_id, instruction, condition}`; `condition.kind` is `always`, `previous_contains` or `previous_not_contains` with `value`. Event workflows return `hook_url` once. |
+| `PATCH /workflows/{id}`                  | Admin                      | Edit, pause (`status: "paused"`) or resume. Changing steps bumps `version`.                                                                                                                                                                                                                                                                                |
+| `DELETE /workflows/{id}`                 | Admin                      | **204**; **409** while a run is in progress                                                                                                                                                                                                                                                                                                                |
+| `POST /workflows/{id}/hook-token`        | Admin                      | New webhook URL (returned once); the old one stops working                                                                                                                                                                                                                                                                                                 |
+| `POST /workflows/{id}/runs` `{payload?}` | Member                     | **202**. Runs now as you, even while paused. **503** if Claude is not configured.                                                                                                                                                                                                                                                                          |
+| `GET /workflow-runs?workflow_id=`        | Anyone                     | Recent runs                                                                                                                                                                                                                                                                                                                                                |
+| `GET /workflow-runs/{run_id}`            | Anyone                     | Run with each step's state (`pending`, `skipped` with reason, or its task's status), result and task id                                                                                                                                                                                                                                                    |
+| `POST /workflow-runs/{run_id}/cancel`    | The run's person, or admin | Cancels the run and its current task                                                                                                                                                                                                                                                                                                                       |
+| `POST /hooks/workflows/{token}`          | Secret URL                 | **202** `{run_id}`. Body: a JSON object up to 16 KB, passed to agents as untrusted data. **404** unknown, **409** paused, **429** over 30/min, **503** without Claude.                                                                                                                                                                                     |
 
 The worker starts due schedules and advances runs every 2 seconds. Set `PUBLIC_API_URL` so webhook
 URLs point at the public API address.
+
+**Inbox and Slack triggers.** `trigger_config` is `{provider, channel_id, match}`: `provider` is
+`google_workspace` or `microsoft_365` for `inbox`, and `slack` (with a channel ID such as
+`C0123ABCD`) for `slack`; `match` (optional, up to 100 characters) keeps only messages whose
+sender, subject or preview (email) or text (Slack) contains it, case-insensitively. The worker polls
+each active workflow every `INBOUND_POLL_INTERVAL_SECONDS` (default 120) through the organization's
+connection, as the workflow's creator, and starts one run per new message with the message in
+`trigger_payload` (marked untrusted). Rules:
+
+- Only messages that arrive after the trigger was saved or the workflow was re-activated count; a
+  backlog is never replayed. Changing the trigger or its config restarts from that moment.
+- Mail from the connected account itself and Slack bot or system messages are skipped, so a
+  workflow that sends email or posts to Slack cannot trigger itself.
+- At most 5 runs start per poll and none while 5 runs of the workflow are still running; the rest
+  waits for the next poll and is not dropped.
+- If the creator is no longer a member, the connection is missing or revoked, or the provider
+  refuses (for example the Slack app is not in the channel), nothing is skipped: `poll_error`
+  explains it and the same messages are tried again next time. `last_polled_at` shows the last
+  check.
 
 ## CRM
 
@@ -342,4 +374,4 @@ date (warnings); plus the Operations findings of critical and warning severity.
 
 ## Planned endpoint groups
 
-Microsoft 365 and WhatsApp Business integrations; Xero; plans and billing.
+WhatsApp Business; Xero; plans and billing.
