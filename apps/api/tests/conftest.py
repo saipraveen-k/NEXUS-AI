@@ -109,6 +109,21 @@ def integration_settings(**overrides: object) -> Settings:
 
 
 TABLES_TO_TRUNCATE = (
+    "integration_connections",
+    "executive_reports",
+    "marketing_results",
+    "marketing_content",
+    "marketing_campaigns",
+    "finance_budgets",
+    "finance_transactions",
+    "finance_invoices",
+    "finance_imports",
+    "knowledge_chunks",
+    "knowledge_documents",
+    "referrals",
+    "interactions",
+    "deals",
+    "contacts",
     "workflow_runs",
     "workflows",
     "invitations",

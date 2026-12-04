@@ -1,9 +1,18 @@
 import type { Metadata } from "next";
 
-import { ModulePage } from "@/components/modules/module-page";
+import { MarketingView } from "@/components/marketing/marketing-view";
+import { PageHeader } from "@/components/modules/page-header";
+import { findNavItem } from "@/config/navigation";
 
-export const metadata: Metadata = { title: "Marketing Intelligence" };
+const item = findNavItem("marketing");
+
+export const metadata: Metadata = { title: item.title };
 
 export default function Page() {
-  return <ModulePage id="marketing" />;
+  return (
+    <>
+      <PageHeader title={item.title} description={item.description} />
+      <MarketingView />
+    </>
+  );
 }

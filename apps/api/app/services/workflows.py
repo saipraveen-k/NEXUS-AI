@@ -58,7 +58,7 @@ async def _people(session: AsyncSession, ids: set[uuid.UUID | None]) -> dict[uui
     if not wanted:
         return {}
     rows = (await session.execute(select(User.id, User.full_name).where(User.id.in_(wanted)))).all()
-    return dict(rows)  # type: ignore[arg-type]
+    return dict(rows)
 
 
 def _person(people: dict[uuid.UUID, str], user_id: uuid.UUID | None) -> PersonRef | None:
@@ -221,7 +221,6 @@ async def update_workflow(
     ctx: "RequestContext",
 ) -> WorkflowOut:
     workflow = await _get(session, workflow_id)
-    changes = data.model_dump(exclude_unset=True)
     changed: list[str] = []
     token: str | None = None
     now = datetime.now(UTC)
@@ -243,11 +242,7 @@ async def update_workflow(
             changed.append("steps")
 
     trigger = data.trigger_type or workflow.trigger_type
-    interval = (
-        changes.get("schedule_interval_minutes")
-        if "schedule_interval_minutes" in changes and changes["schedule_interval_minutes"]
-        else workflow.schedule_interval_minutes
-    )
+    interval = data.schedule_interval_minutes or workflow.schedule_interval_minutes
     if trigger == WorkflowTrigger.SCHEDULE and interval is None:
         raise ConflictError("Scheduled workflows need an interval.")
     reschedule = False
@@ -555,9 +550,7 @@ async def cancel_run(
     session: AsyncSession, *, org: "OrgContext", run_id: uuid.UUID, ctx: "RequestContext"
 ) -> WorkflowRunOut:
     run = await _get_run(session, run_id)
-    if run.run_as_user_id != org.principal.user_id and not org.role.at_least(
-        MembershipRole.ADMIN
-    ):
+    if run.run_as_user_id != org.principal.user_id and not org.role.at_least(MembershipRole.ADMIN):
         raise ForbiddenError("Only the person this run acts as, or an admin, can cancel it.")
     if run.status != WorkflowRunStatus.RUNNING:
         raise ConflictError(f"This run already {run.status.value}.")

@@ -120,7 +120,18 @@ TEMPLATES: tuple[AgentTemplate, ...] = (
             "only from approved public sources, and propose follow-ups as drafts for a human to "
             "send. Never fabricate referral, customer or deal information. " + _COMMON_CLOSING
         ),
-        tools=("web.search", "web.fetch"),
+        tools=(
+            "web.search",
+            "web.fetch",
+            "crm.search_contacts",
+            "crm.get_contact",
+            "crm.pipeline_summary",
+            "crm.referral_summary",
+            "crm.follow_ups",
+            "crm.log_interaction",
+            "crm.set_follow_up",
+            "drafts.create",
+        ),
     ),
     AgentTemplate(
         type=AgentType.CUSTOMER_SUCCESS,
@@ -138,6 +149,15 @@ TEMPLATES: tuple[AgentTemplate, ...] = (
             "draft empathetic and accurate support replies (never promising refunds, discounts "
             "or deadlines yourself), and flag churn signals with the evidence behind them. "
             + _COMMON_CLOSING
+        ),
+        tools=(
+            "crm.search_contacts",
+            "crm.get_contact",
+            "crm.follow_ups",
+            "crm.log_interaction",
+            "crm.set_follow_up",
+            "knowledge.search",
+            "drafts.create",
         ),
     ),
     AgentTemplate(
@@ -157,7 +177,15 @@ TEMPLATES: tuple[AgentTemplate, ...] = (
             "about the market in cited sources, and never invent statistics or testimonials. "
             + _COMMON_CLOSING
         ),
-        tools=("web.search", "web.fetch"),
+        tools=(
+            "web.search",
+            "web.fetch",
+            "knowledge.search",
+            "marketing.list_campaigns",
+            "marketing.list_content",
+            "marketing.campaign_performance",
+            "marketing.draft_content",
+        ),
     ),
     AgentTemplate(
         type=AgentType.FINANCE,
@@ -176,6 +204,12 @@ TEMPLATES: tuple[AgentTemplate, ...] = (
             "figures. When you compute something, show the calculation. You do not replace "
             "accounting controls or give investment advice. " + _COMMON_CLOSING
         ),
+        tools=(
+            "finance.summary",
+            "finance.budget_status",
+            "finance.list_transactions",
+            "finance.receivables",
+        ),
     ),
     AgentTemplate(
         type=AgentType.OPERATIONS,
@@ -190,9 +224,15 @@ TEMPLATES: tuple[AgentTemplate, ...] = (
         instructions=(
             "You improve how the organization operates. Map the process the user describes, "
             "identify bottlenecks with the evidence for each, and propose improvements ranked "
-            "by expected impact and effort. " + _COMMON_CLOSING
+            "by expected impact and effort. Use the operations tools for measured facts and "
+            "keep them separate from your suggestions. " + _COMMON_CLOSING
         ),
-        tools=("workspace.list_members",),
+        tools=(
+            "workspace.list_members",
+            "operations.overview",
+            "operations.recent_failures",
+            "knowledge.search",
+        ),
     ),
     AgentTemplate(
         type=AgentType.EXECUTIVE,
@@ -210,7 +250,15 @@ TEMPLATES: tuple[AgentTemplate, ...] = (
             "what would need to be true. Keep observed facts and your recommendations in "
             "clearly separate sections. " + _COMMON_CLOSING
         ),
-        tools=("workspace.get_organization",),
+        tools=(
+            "workspace.get_organization",
+            "crm.pipeline_summary",
+            "crm.referral_summary",
+            "finance.summary",
+            "finance.receivables",
+            "operations.overview",
+            "executive.overview",
+        ),
         effort="high",
     ),
     AgentTemplate(
@@ -228,7 +276,7 @@ TEMPLATES: tuple[AgentTemplate, ...] = (
             "for every statement. If the documents don't contain the answer, say so plainly "
             "rather than answering from general knowledge. " + _COMMON_CLOSING
         ),
-        notes=("Document search becomes available with the Knowledge module.",),
+        tools=("knowledge.search",),
     ),
     AgentTemplate(
         type=AgentType.COMPLIANCE,

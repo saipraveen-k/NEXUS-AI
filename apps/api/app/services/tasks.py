@@ -83,6 +83,7 @@ async def _to_out(session: AsyncSession, tasks: list[Task]) -> list[TaskOut]:
             input_tokens=t.input_tokens,
             output_tokens=t.output_tokens,
             cancel_requested=t.cancel_requested_at is not None,
+            workflow_run_id=t.workflow_run_id,
             created_at=t.created_at,
             started_at=t.started_at,
             finished_at=t.finished_at,
@@ -120,8 +121,15 @@ async def _resolve_agent(session: AsyncSession, agent_id: uuid.UUID | None) -> A
 
 
 async def create_task(
-    session: AsyncSession, *, org: "OrgContext", data: TaskCreate, ctx: "RequestContext"
+    session: AsyncSession,
+    *,
+    org: "OrgContext",
+    data: TaskCreate,
+    ctx: "RequestContext",
+    commit: bool = True,
 ) -> TaskOut:
+    """Queue a task. ``commit=False`` leaves the transaction open so a caller can save
+    related rows atomically with it (the worker only sees the task once it is committed)."""
     task_id = uuid.uuid4()
     conversation_id = task_id
     agent_id = data.agent_id
@@ -160,7 +168,10 @@ async def create_task(
             "follow_up": data.follow_up_of is not None,
         },
     )
-    await session.commit()
+    if commit:
+        await session.commit()
+    else:
+        await session.flush()
     return (await _to_out(session, [task]))[0]
 
 

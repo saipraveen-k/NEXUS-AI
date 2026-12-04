@@ -6,12 +6,19 @@ from app.api.v1.routes import (
     approvals,
     audit_logs,
     auth,
+    crm,
+    executive,
+    finance,
     health,
     integrations,
+    knowledge,
+    marketing,
+    operations,
     organizations,
     tasks,
     team,
     users,
+    workflows,
 )
 
 API_V1_PREFIX = "/api/v1"
@@ -28,3 +35,10 @@ api_router.include_router(tasks.router)
 api_router.include_router(approvals.router)
 api_router.include_router(integrations.router)
 api_router.include_router(team.router)
+api_router.include_router(workflows.router)
+api_router.include_router(crm.router)
+api_router.include_router(knowledge.router)
+api_router.include_router(finance.router)
+api_router.include_router(marketing.router)
+api_router.include_router(operations.router)
+api_router.include_router(executive.router)

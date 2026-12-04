@@ -1,9 +1,18 @@
 import type { Metadata } from "next";
 
-import { ModulePage } from "@/components/modules/module-page";
+import { CustomersView } from "@/components/crm/customers-view";
+import { PageHeader } from "@/components/modules/page-header";
+import { findNavItem } from "@/config/navigation";
 
-export const metadata: Metadata = { title: "Customer Intelligence" };
+const item = findNavItem("customers");
+
+export const metadata: Metadata = { title: item.title };
 
 export default function Page() {
-  return <ModulePage id="customers" />;
+  return (
+    <>
+      <PageHeader title={item.title} description={item.description} />
+      <CustomersView />
+    </>
+  );
 }

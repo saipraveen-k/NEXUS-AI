@@ -87,6 +87,14 @@ class Settings(BaseSettings):
     # Outbound webhooks to private/loopback addresses are blocked (SSRF) unless enabled for dev.
     allow_private_webhook_targets: bool = False
     webhook_timeout_seconds: float = Field(default=10, gt=0, le=60)
+    # OAuth apps registered by the operator with each provider. Without them the
+    # integration shows "Not configured" with the setup steps. Redirect URIs are
+    # {PUBLIC_API_URL}/api/v1/integrations/oauth/<provider>/callback.
+    google_oauth_client_id: str | None = None
+    google_oauth_client_secret: SecretStr | None = None
+    slack_client_id: str | None = None
+    slack_client_secret: SecretStr | None = None
+    integration_timeout_seconds: float = Field(default=20, gt=0, le=120)
 
     # --- Task execution ----------------------------------------------------
     tasks_per_hour: int = Field(default=60, ge=1, description="Per organization.")

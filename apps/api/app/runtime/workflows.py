@@ -351,7 +351,7 @@ async def advance_runs(
                 .where(WorkflowRun.status == WorkflowRunStatus.RUNNING)
                 .order_by(WorkflowRun.created_at)
                 .limit(BATCH)
-                .with_for_update(skip_locked=True, key_share=False, no_key=True)  # type: ignore[call-arg]
+                .with_for_update(skip_locked=True, key_share=True)  # FOR NO KEY UPDATE
             )
         ).all()
         for run in runs:

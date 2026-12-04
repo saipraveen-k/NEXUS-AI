@@ -1,7 +1,8 @@
 """Built-in tools available today.
 
-Only tools that actually work are registered. Integrations (email, calendar,
-CRM, accounting) add their tools when they ship.
+Only tools that actually work are registered. CRM and knowledge tools live in
+``business.py``; external integrations (email, calendar, accounting) add their
+tools when they ship.
 """
 
 from datetime import UTC, datetime
@@ -15,6 +16,11 @@ from app.integrations.webhooks import WebhookDeliveryError, deliver
 from app.models.governance import Draft, WebhookEndpoint
 from app.models.organization import Organization
 from app.services import organizations as org_service
+from app.tools.business import register_business_tools
+from app.tools.executive import register_executive_tools
+from app.tools.finance import register_finance_tools
+from app.tools.marketing import register_marketing_tools
+from app.tools.operations import register_operations_tools
 from app.tools.registry import ActionLevel, ToolContext, ToolRegistry, ToolSpec
 
 
@@ -203,6 +209,11 @@ def build_registry() -> ToolRegistry:
             summarize=lambda a: f'Send "{a.subject}" to webhook {a.endpoint}',
         )
     )
+    register_business_tools(registry)
+    register_finance_tools(registry)
+    register_marketing_tools(registry)
+    register_operations_tools(registry)
+    register_executive_tools(registry)
     return registry
 
 

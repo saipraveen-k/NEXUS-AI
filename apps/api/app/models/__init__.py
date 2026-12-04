@@ -3,12 +3,48 @@
 from app.models.agent import Agent, AgentStatus, AgentVersion, UsageRecord
 from app.models.audit_log import AuditLog
 from app.models.auth_session import AuthSession, RefreshToken
+from app.models.crm import (
+    Contact,
+    ContactStage,
+    Deal,
+    DealStage,
+    Interaction,
+    InteractionKind,
+    Referral,
+    ReferralDirection,
+    ReferralStatus,
+)
+from app.models.executive import ExecutiveReport
+from app.models.finance import (
+    Budget,
+    EntryKind,
+    FinanceImport,
+    Invoice,
+    InvoiceStatus,
+    Transaction,
+)
 from app.models.governance import Approval, ApprovalStatus, Draft, WebhookEndpoint
+from app.models.integration import IntegrationConnection
 from app.models.invitation import Invitation
+from app.models.knowledge import DocumentStatus, KnowledgeChunk, KnowledgeDocument
+from app.models.marketing import (
+    Campaign,
+    CampaignStatus,
+    Channel,
+    Content,
+    ContentStatus,
+    Result,
+)
 from app.models.organization import Membership, MembershipRole, Organization
 from app.models.task import AgentRun, RunEvent, RunStatus, Task, TaskStatus, ToolCall
 from app.models.user import User
-from app.models.workflow import Workflow, WorkflowRun, WorkflowRunStatus, WorkflowStatus, WorkflowTrigger
+from app.models.workflow import (
+    Workflow,
+    WorkflowRun,
+    WorkflowRunStatus,
+    WorkflowStatus,
+    WorkflowTrigger,
+)
 
 __all__ = [
     "Agent",
@@ -19,17 +55,43 @@ __all__ = [
     "ApprovalStatus",
     "AuditLog",
     "AuthSession",
+    "Budget",
+    "Campaign",
+    "CampaignStatus",
+    "Channel",
+    "Contact",
+    "ContactStage",
+    "Content",
+    "ContentStatus",
+    "Deal",
+    "DealStage",
+    "DocumentStatus",
     "Draft",
+    "EntryKind",
+    "ExecutiveReport",
+    "FinanceImport",
+    "IntegrationConnection",
+    "Interaction",
+    "InteractionKind",
     "Invitation",
+    "Invoice",
+    "InvoiceStatus",
+    "KnowledgeChunk",
+    "KnowledgeDocument",
     "Membership",
     "MembershipRole",
     "Organization",
+    "Referral",
+    "ReferralDirection",
+    "ReferralStatus",
     "RefreshToken",
+    "Result",
     "RunEvent",
     "RunStatus",
     "Task",
     "TaskStatus",
     "ToolCall",
+    "Transaction",
     "UsageRecord",
     "User",
     "WebhookEndpoint",

@@ -8,8 +8,11 @@ Run with:  python -m app.worker   (or `pnpm --filter @nexus/api worker`)
   lease expires and the task is marked failed (``worker_lost``) rather than
   silently retried: agent work may have had effects, so retrying is the
   user's decision ("Retry" in the UI).
-* Claiming and lease handling are the worker's only RLS-bypassing operations;
-  all task execution runs in tenant sessions as the task's creator.
+* It also runs workflows (``app.runtime.workflows``): starting due schedules and
+  queuing each next step as a task.
+* Claiming, lease handling and workflow bookkeeping are the worker's only
+  RLS-bypassing operations; all task execution, and creating a workflow step's
+  task, run in tenant sessions as the person the work acts for.
 """
 
 import asyncio
@@ -31,10 +34,12 @@ from app.db.session import create_engine, create_session_factory, system_session
 from app.models.governance import Approval, ApprovalStatus
 from app.models.task import Task, TaskStatus
 from app.runtime.executor import execute_task
+from app.runtime.workflows import advance_runs, start_due_schedules
 from app.tools.builtin import TOOLS
 from app.tools.registry import ToolRegistry
 
 logger = get_logger("nexus.worker")
+WORKFLOW_TICK_SECONDS = 2.0
 
 
 class Worker:
@@ -149,6 +154,18 @@ class Worker:
         logger.info("worker.task_finished", task_id=str(task_id), status=status.value)
         return status
 
+    async def tick_workflows(self) -> dict[str, int]:
+        """Start due scheduled runs, then move running workflow runs forward."""
+        started = await start_due_schedules(self.factory)
+        outcomes = await advance_runs(
+            self.factory,
+            ai_configured=self.provider.configured,
+            tasks_per_hour=self.settings.tasks_per_hour if self.settings else 60,
+        )
+        if started:
+            outcomes["scheduled"] = started
+        return outcomes
+
     async def process_one(self) -> TaskStatus | None:
         """Claim and execute a single task (used by tests and one-shot runs)."""
         task_id = await self.claim()
@@ -164,11 +181,18 @@ class Worker:
             claude_configured=self.provider.configured,
         )
         last_reap = 0.0
+        last_workflows = 0.0
         loop = asyncio.get_running_loop()
         while not self._stopping.is_set():
             if loop.time() - last_reap > self.lease_seconds / 2:
                 await self.reap_expired_leases()
                 last_reap = loop.time()
+            if loop.time() - last_workflows > WORKFLOW_TICK_SECONDS:
+                try:
+                    await self.tick_workflows()
+                except Exception:
+                    logger.exception("worker.workflow_tick_failed")
+                last_workflows = loop.time()
             await self._slots.acquire()
             try:
                 task_id = await self.claim()

@@ -28,6 +28,7 @@ export const taskSchema = z.object({
   input_tokens: z.number().int(),
   output_tokens: z.number().int(),
   cancel_requested: z.boolean(),
+  workflow_run_id: z.uuid().nullable().optional(),
   created_at: isoDate,
   started_at: isoDate.nullable(),
   finished_at: isoDate.nullable(),

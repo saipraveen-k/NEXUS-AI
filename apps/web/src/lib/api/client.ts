@@ -27,6 +27,8 @@ interface RequestOptions<T> {
   schema: z.ZodType<T>;
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
+  /** Send bytes as-is (file uploads) instead of a JSON body. */
+  rawBody?: { data: Blob | ArrayBuffer; contentType: string };
   headers?: Record<string, string>;
   /** HTTP statuses whose body is still a valid `schema` payload (e.g. 503 readiness). */
   acceptStatuses?: number[];
@@ -66,7 +68,7 @@ export function refreshSession(): Promise<boolean> {
 }
 
 async function send(path: string, options: RequestOptions<unknown>): Promise<Response> {
-  const { method = "GET", body, headers, signal } = options;
+  const { method = "GET", body, rawBody, headers, signal } = options;
   try {
     return await fetch(`/api/v1${path}`, {
       method,
@@ -74,10 +76,14 @@ async function send(path: string, options: RequestOptions<unknown>): Promise<Res
       cache: "no-store",
       headers: {
         Accept: "application/json",
-        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(rawBody
+          ? { "Content-Type": rawBody.contentType }
+          : body !== undefined
+            ? { "Content-Type": "application/json" }
+            : {}),
         ...headers,
       },
-      body: body !== undefined ? JSON.stringify(body) : null,
+      body: rawBody ? rawBody.data : body !== undefined ? JSON.stringify(body) : null,
     });
   } catch (cause) {
     if (cause instanceof DOMException && cause.name === "AbortError") throw cause;

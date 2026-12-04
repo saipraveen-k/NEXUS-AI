@@ -1,9 +1,18 @@
 import type { Metadata } from "next";
 
-import { ModulePage } from "@/components/modules/module-page";
+import { PageHeader } from "@/components/modules/page-header";
+import { WorkflowsView } from "@/components/workflows/workflows-view";
+import { findNavItem } from "@/config/navigation";
 
-export const metadata: Metadata = { title: "Workflows" };
+const item = findNavItem("workflows");
+
+export const metadata: Metadata = { title: item.title };
 
 export default function Page() {
-  return <ModulePage id="workflows" />;
+  return (
+    <>
+      <PageHeader title={item.title} description={item.description} />
+      <WorkflowsView />
+    </>
+  );
 }

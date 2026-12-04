@@ -38,6 +38,7 @@ class TaskOut(BaseModel):
     input_tokens: int
     output_tokens: int
     cancel_requested: bool
+    workflow_run_id: uuid.UUID | None = None
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None

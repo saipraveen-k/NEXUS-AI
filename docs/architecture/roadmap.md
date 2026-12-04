@@ -21,12 +21,27 @@ Delivery is phase by phase and task by task. Module `phase` values in
 | Agent versioning, studio, Supervisor delegation, persistent execution state (Tasks 003–004)                            | **Done** |
 | Team management: invitation links, role changes with owner protection, removal and leaving; Roles & Permissions matrix | **Done** |
 | Agent Activity page (run statistics per agent) and Usage page (tokens per day/model/source, estimated cost)            | **Done** |
-| Workflow foundation (triggers, sequential steps, scheduler)                                                            | Planned  |
+| Workflow foundation: manual, schedule and webhook triggers; sequential agent steps with conditions; run history        | **Done** |
 
 ## Phase 3: Business intelligence
 
-Sales (including BNI referral workflows), Customer, Marketing, Finance (deterministic figures),
-Operations, Executive and Knowledge intelligence.
+| Scope                                                                                                                                                           | Status                                          |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| CRM: contacts, append-only interaction history, deal pipeline with exact per-currency totals, BNI-style referrals with partner summary, follow-ups, agent tools | **Done**                                        |
+| Sales and Customer Intelligence pages                                                                                                                           | **Done**                                        |
+| Knowledge base: text uploads and pasted text, sections, keyword search with citations, agent search tool                                                        | **Done**                                        |
+| Semantic (vector) search with pgvector                                                                                                                          | Planned (needs an embeddings provider)          |
+| PDF and Word text extraction                                                                                                                                    | Planned                                         |
+| Finance: append-only ledger with admin voids, CSV import with preview, per-currency summaries, monthly budgets, invoices with exact tax, read-only agent tools  | **Done**                                        |
+| Finance Intelligence page                                                                                                                                       | **Done**                                        |
+| Accounting-system integrations (bank feeds, QuickBooks, Xero), multi-currency conversion with recorded rates                                                    | Planned (Phase 4)                               |
+| Marketing: campaigns, content review bound to a content hash, calendar, recorded results with sources, agent read and draft tools                               | **Done**                                        |
+| Marketing Intelligence page                                                                                                                                     | **Done**                                        |
+| Posting to social networks and email platforms, importing channel analytics                                                                                     | Planned (Phase 4, through the approval gateway) |
+| Operations: measured task, approval and workflow health, time per step, cross-module backlog, rule-based findings, agent read tools                             | **Done**                                        |
+| Operations Intelligence page                                                                                                                                    | **Done**                                        |
+| Executive: cross-module figures with scopes, rule-based risks, AI briefings tied to a hashed snapshot, unverified-number check, agent read tool                 | **Done**                                        |
+| Executive Intelligence page                                                                                                                                     | **Done**                                        |
 
 ## Phase 4: Integrations
 

@@ -1,0 +1,36 @@
+"""OAuth connections to third-party services (one per provider per organization)."""
+
+import uuid
+from datetime import datetime
+
+from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
+
+
+class IntegrationConnection(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Tokens are Fernet-encrypted and never returned by the API."""
+
+    __tablename__ = "integration_connections"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "provider", name="uq_integration_connections_provider"),
+    )
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE")
+    )
+    provider: Mapped[str] = mapped_column(String(40))
+    # active | error (the provider rejected the stored credentials; reconnect needed)
+    status: Mapped[str] = mapped_column(String(20))
+    account_id: Mapped[str] = mapped_column(String(200))
+    account_name: Mapped[str] = mapped_column(String(320))
+    scopes: Mapped[list[str]] = mapped_column(ARRAY(String(200)))
+    access_token_encrypted: Mapped[str] = mapped_column(Text)
+    refresh_token_encrypted: Mapped[str | None] = mapped_column(Text)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(String(500))
+    connected_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
