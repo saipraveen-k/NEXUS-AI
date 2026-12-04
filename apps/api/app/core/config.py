@@ -94,6 +94,12 @@ class Settings(BaseSettings):
     google_oauth_client_secret: SecretStr | None = None
     slack_client_id: str | None = None
     slack_client_secret: SecretStr | None = None
+    hubspot_client_id: str | None = None
+    hubspot_client_secret: SecretStr | None = None
+    quickbooks_client_id: str | None = None
+    quickbooks_client_secret: SecretStr | None = None
+    # Intuit issues separate sandbox and production keys; they use different API hosts.
+    quickbooks_environment: Literal["sandbox", "production"] = "sandbox"
     integration_timeout_seconds: float = Field(default=20, gt=0, le=120)
 
     # --- Task execution ----------------------------------------------------

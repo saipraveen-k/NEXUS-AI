@@ -1,4 +1,4 @@
-"""OAuth 2.0 clients for third-party providers (Google Workspace, Slack).
+"""OAuth 2.0 clients for third-party providers (Google Workspace, Slack, HubSpot, QuickBooks).
 
 Security:
 * Authorization uses a random, single-use ``state`` (stored server-side, bound to the user and
@@ -10,6 +10,7 @@ Security:
 
 import base64
 import hashlib
+import re
 import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -62,12 +63,12 @@ class Provider:
     pkce: bool
     client_id_env: str
     client_secret_env: str
+    # Send client credentials as HTTP Basic auth (Intuit) instead of in the form body.
+    basic_auth: bool = False
 
     def credentials(self, settings: Settings) -> tuple[str, str] | None:
-        if self.key == "google_workspace":
-            cid, secret = settings.google_oauth_client_id, settings.google_oauth_client_secret
-        else:
-            cid, secret = settings.slack_client_id, settings.slack_client_secret
+        cid = getattr(settings, self.client_id_env.lower())
+        secret = getattr(settings, self.client_secret_env.lower())
         if not cid or secret is None or not secret.get_secret_value():
             return None
         return cid, secret.get_secret_value()
@@ -109,7 +110,42 @@ SLACK = Provider(
     client_secret_env="SLACK_CLIENT_SECRET",  # noqa: S106
 )
 
-PROVIDERS: dict[str, Provider] = {GOOGLE.key: GOOGLE, SLACK.key: SLACK}
+HUBSPOT = Provider(
+    key="hubspot",
+    name="HubSpot CRM",
+    authorize_url="https://app.hubspot.com/oauth/authorize",
+    token_url="https://api.hubapi.com/oauth/v1/token",  # noqa: S106
+    revoke_url="https://api.hubapi.com/oauth/v1/refresh-tokens",
+    scopes=("oauth", "crm.objects.contacts.read", "crm.objects.deals.read"),
+    scope_separator=" ",
+    pkce=False,
+    client_id_env="HUBSPOT_CLIENT_ID",
+    client_secret_env="HUBSPOT_CLIENT_SECRET",  # noqa: S106
+)
+
+QUICKBOOKS = Provider(
+    key="quickbooks",
+    name="QuickBooks Online",
+    authorize_url="https://appcenter.intuit.com/connect/oauth2",
+    token_url="https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer",  # noqa: S106
+    revoke_url="https://developer.api.intuit.com/v2/oauth2/tokens/revoke",
+    scopes=("com.intuit.quickbooks.accounting",),
+    scope_separator=" ",
+    pkce=False,
+    client_id_env="QUICKBOOKS_CLIENT_ID",
+    client_secret_env="QUICKBOOKS_CLIENT_SECRET",  # noqa: S106
+    basic_auth=True,
+)
+
+PROVIDERS: dict[str, Provider] = {p.key: p for p in (GOOGLE, SLACK, HUBSPOT, QUICKBOOKS)}
+HUBSPOT_API = "https://api.hubapi.com"
+_REALM = re.compile(r"^[0-9]{1,30}$")
+
+
+def quickbooks_api(settings: Settings) -> str:
+    if settings.quickbooks_environment == "production":
+        return "https://quickbooks.api.intuit.com"
+    return "https://sandbox-quickbooks.api.intuit.com"
 
 
 def new_state() -> str:
@@ -162,8 +198,43 @@ def _expiry(body: dict[str, Any]) -> datetime | None:
     return None
 
 
+async def _token_request(
+    http: httpx2.AsyncClient, provider: Provider, creds: tuple[str, str], data: dict[str, str]
+) -> tuple[int, dict[str, Any]]:
+    if provider.basic_auth:
+        auth = base64.b64encode(f"{creds[0]}:{creds[1]}".encode()).decode()
+        headers = {"Authorization": f"Basic {auth}", "Accept": "application/json"}
+    else:
+        data = {**data, "client_id": creds[0], "client_secret": creds[1]}
+        headers = {"Accept": "application/json"}
+    try:
+        response = await http.post(provider.token_url, data=data, headers=headers)
+        body: dict[str, Any] = response.json()
+    except (httpx2.HTTPError, ValueError) as exc:
+        raise ProviderError(f"Could not reach {provider.name}.") from exc
+    return response.status_code, body
+
+
+async def _get_json(http: httpx2.AsyncClient, url: str, token: str, what: str) -> dict[str, Any]:
+    try:
+        response = await http.get(
+            url, headers={"Authorization": f"Bearer {token}", "Accept": "application/json"}
+        )
+        body: dict[str, Any] = response.json()
+    except (httpx2.HTTPError, ValueError) as exc:
+        raise ProviderError(f"Could not read the {what}.") from exc
+    if response.status_code != 200:
+        raise ProviderError(f"Could not read the {what}.")
+    return body
+
+
 async def exchange_code(
-    provider: Provider, settings: Settings, *, code: str, verifier: str | None
+    provider: Provider,
+    settings: Settings,
+    *,
+    code: str,
+    verifier: str | None,
+    realm_id: str | None = None,
 ) -> Grant:
     creds = provider.credentials(settings)
     if creds is None:
@@ -172,17 +243,11 @@ async def exchange_code(
         "grant_type": "authorization_code",
         "code": code,
         "redirect_uri": provider.redirect_uri(settings),
-        "client_id": creds[0],
-        "client_secret": creds[1],
     }
     if provider.pkce and verifier:
         data["code_verifier"] = verifier
     async with client(settings) as http:
-        try:
-            response = await http.post(provider.token_url, data=data)
-            body: dict[str, Any] = response.json()
-        except (httpx2.HTTPError, ValueError) as exc:
-            raise ProviderError(f"Could not reach {provider.name}.") from exc
+        status, body = await _token_request(http, provider, creds, data)
         if provider.key == "slack":
             if not body.get("ok") or not body.get("access_token"):
                 raise ProviderError("Slack did not accept the authorization.")
@@ -195,22 +260,57 @@ async def exchange_code(
                 account_id=str(team.get("id", "")),
                 account_name=str(team.get("name") or "Slack workspace"),
             )
-        if response.status_code != 200 or "access_token" not in body:
-            raise ProviderError("Google did not accept the authorization.")
+        if status != 200 or "access_token" not in body:
+            raise ProviderError(f"{provider.name} did not accept the authorization.")
         access_token = str(body["access_token"])
-        try:
-            info = await http.get(
-                "https://openidconnect.googleapis.com/v1/userinfo",
-                headers={"Authorization": f"Bearer {access_token}"},
+        refresh_token = body.get("refresh_token")
+        if provider.key == "hubspot":
+            info = await _get_json(
+                http,
+                f"{HUBSPOT_API}/oauth/v1/access-tokens/{access_token}",
+                access_token,
+                "HubSpot account",
             )
-            identity: dict[str, Any] = info.json()
-        except (httpx2.HTTPError, ValueError) as exc:
-            raise ProviderError("Could not read the Google account.") from exc
-        if info.status_code != 200 or not identity.get("sub"):
+            if not info.get("hub_id"):
+                raise ProviderError("Could not read the HubSpot account.")
+            return Grant(
+                access_token=access_token,
+                refresh_token=refresh_token,
+                expires_at=_expiry(body),
+                scopes=[str(s) for s in info.get("scopes", [])],
+                account_id=str(info["hub_id"]),
+                account_name=str(info.get("hub_domain") or f"HubSpot {info['hub_id']}"),
+            )
+        if provider.key == "quickbooks":
+            if realm_id is None or not _REALM.match(realm_id):
+                raise ProviderError("QuickBooks did not say which company was connected.")
+            info = await _get_json(
+                http,
+                f"{quickbooks_api(settings)}/v3/company/{realm_id}/companyinfo/{realm_id}",
+                access_token,
+                "QuickBooks company",
+            )
+            company = info.get("CompanyInfo") or {}
+            return Grant(
+                access_token=access_token,
+                refresh_token=refresh_token,
+                expires_at=_expiry(body),
+                scopes=[s for s in str(body.get("scope", "")).split(" ") if s]
+                or list(provider.scopes),
+                account_id=realm_id,
+                account_name=str(company.get("CompanyName") or f"Company {realm_id}"),
+            )
+        identity = await _get_json(
+            http,
+            "https://openidconnect.googleapis.com/v1/userinfo",
+            access_token,
+            "Google account",
+        )
+        if not identity.get("sub"):
             raise ProviderError("Could not read the Google account.")
         return Grant(
             access_token=access_token,
-            refresh_token=body.get("refresh_token"),
+            refresh_token=refresh_token,
             expires_at=_expiry(body),
             scopes=[s for s in str(body.get("scope", "")).split(" ") if s],
             account_id=str(identity["sub"]),
@@ -219,37 +319,29 @@ async def exchange_code(
 
 
 async def refresh(provider: Provider, settings: Settings, *, refresh_token: str) -> Grant:
-    """New access token from a refresh token (Google). Account fields are left empty."""
+    """New access token from a refresh token. Account fields are left empty."""
     creds = provider.credentials(settings)
     if creds is None:
         raise ProviderError(f"{provider.name} is not configured on this server.")
+    data = {"grant_type": "refresh_token", "refresh_token": refresh_token}
+    if provider.key == "hubspot":
+        data["redirect_uri"] = provider.redirect_uri(settings)
     async with client(settings) as http:
-        try:
-            response = await http.post(
-                provider.token_url,
-                data={
-                    "grant_type": "refresh_token",
-                    "refresh_token": refresh_token,
-                    "client_id": creds[0],
-                    "client_secret": creds[1],
-                },
-            )
-            body: dict[str, Any] = response.json()
-        except (httpx2.HTTPError, ValueError) as exc:
-            raise ProviderError(f"Could not reach {provider.name}.") from exc
-    if body.get("error") == "invalid_grant":
+        status, body = await _token_request(http, provider, creds, data)
+    error = str(body.get("error") or body.get("status") or "")
+    if error in ("invalid_grant", "BAD_REFRESH_TOKEN"):
         raise ProviderError(
             f"{provider.name} no longer accepts this connection. An admin needs to reconnect it.",
             reauthorize=True,
         )
-    if response.status_code != 200 or "access_token" not in body:
+    if status != 200 or "access_token" not in body:
         raise ProviderError(f"{provider.name} did not refresh the connection.")
-    scopes = [s for s in str(body.get("scope", "")).split(" ") if s]
     return Grant(
         access_token=str(body["access_token"]),
+        # Intuit and HubSpot may rotate the refresh token; the new one must be kept.
         refresh_token=body.get("refresh_token"),
         expires_at=_expiry(body),
-        scopes=scopes,
+        scopes=[s for s in str(body.get("scope", "")).split(" ") if s],
         account_id="",
         account_name="",
     )
@@ -259,6 +351,7 @@ async def revoke(provider: Provider, settings: Settings, *, token: str) -> bool:
     """Best effort: ask the provider to revoke the grant. Returns whether it confirmed."""
     if provider.revoke_url is None:
         return False
+    creds = provider.credentials(settings)
     async with client(settings) as http:
         try:
             if provider.key == "slack":
@@ -266,6 +359,19 @@ async def revoke(provider: Provider, settings: Settings, *, token: str) -> bool:
                     provider.revoke_url, headers={"Authorization": f"Bearer {token}"}
                 )
                 return bool(response.json().get("ok"))
+            if provider.key == "hubspot":
+                response = await http.delete(f"{provider.revoke_url}/{token}")
+                return response.status_code in (200, 204)
+            if provider.key == "quickbooks":
+                if creds is None:
+                    return False
+                auth = base64.b64encode(f"{creds[0]}:{creds[1]}".encode()).decode()
+                response = await http.post(
+                    provider.revoke_url,
+                    json={"token": token},
+                    headers={"Authorization": f"Basic {auth}", "Accept": "application/json"},
+                )
+                return response.status_code == 200
             response = await http.post(provider.revoke_url, data={"token": token})
             return response.status_code == 200
         except (httpx2.HTTPError, ValueError):

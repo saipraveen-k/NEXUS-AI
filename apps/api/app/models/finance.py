@@ -57,6 +57,8 @@ class Transaction(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     amount_minor: Mapped[int] = mapped_column(BigInteger)
     currency: Mapped[str] = mapped_column(String(3))
     source: Mapped[str] = mapped_column(String(20))
+    # QuickBooks imports: "<entity>:<id>", unique per organization.
+    external_id: Mapped[str | None] = mapped_column(String(100))
     import_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("finance_imports.id", ondelete="RESTRICT")
     )

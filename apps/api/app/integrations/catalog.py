@@ -57,14 +57,16 @@ INTEGRATIONS: list[dict[str, Any]] = [
         "key": "hubspot",
         "name": "HubSpot CRM",
         "category": "CRM",
-        "description": "Sync contacts, companies and deals.",
+        "description": "Import contacts and deals into the CRM. Import adds records and fills "
+        "empty fields; it never overwrites what is already in NEXUS.",
         "requires": ["HUBSPOT_CLIENT_ID", "HUBSPOT_CLIENT_SECRET"],
     },
     {
         "key": "quickbooks",
         "name": "QuickBooks Online",
         "category": "Accounting",
-        "description": "Import invoices, bills and transactions for finance intelligence.",
+        "description": "Import customer payments, sales receipts and expenses into the "
+        "Finance ledger, once each.",
         "requires": ["QUICKBOOKS_CLIENT_ID", "QUICKBOOKS_CLIENT_SECRET"],
     },
 ]

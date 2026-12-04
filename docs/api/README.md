@@ -128,17 +128,17 @@ TypeScript mirrors of these schemas live in `packages/shared-types/src/`.
 `/integrations` (catalog with honest connection status, webhook endpoints, drafts). See
 `docs/security/README.md` for the approval gateway's guarantees.
 
-### OAuth connections (Google Workspace, Slack)
+### OAuth connections (Google Workspace, Slack, HubSpot, QuickBooks)
 
 `GET /integrations` lists every integration with `status`: `connected`, `available` (the OAuth
 app is configured; an admin can connect), `error` (the provider rejected the stored access;
 reconnect), `not_configured` (`detail` gives the setup steps and the redirect URI) or `planned`
-(not built yet: Microsoft 365, WhatsApp Business, HubSpot, QuickBooks). OAuth entries add
+(not built yet: Microsoft 365, WhatsApp Business). OAuth entries add
 `oauth: true`, `account_name`, granted `scopes` and `connected_at`. Tokens are never returned.
 
 | Method & path                                 | Who   | Result                                                                                                                                                                                                                                                                                                                                                       |
 | --------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `POST /integrations/{provider}/connect`       | Admin | `{authorize_url}` for `google_workspace` or `slack`. 409 `not_configured` without the OAuth app; 503 without `CREDENTIALS_ENCRYPTION_KEY`.                                                                                                                                                                                                                   |
+| `POST /integrations/{provider}/connect`       | Admin | `{authorize_url}` for `google_workspace`, `slack`, `hubspot` or `quickbooks`. 409 `not_configured` without the OAuth app; 503 without `CREDENTIALS_ENCRYPTION_KEY`.                                                                                                                                                                                          |
 | `GET /integrations/oauth/{provider}/callback` | —     | The provider's redirect. Checks the single-use state (10 minutes, bound to the admin and organization that started it), exchanges the code (PKCE for Google), stores the tokens encrypted and redirects (303) to `{PUBLIC_WEB_URL}/integrations?connected=<provider>` or `?error=<code>` (`invalid_state`, `denied`, `signed_out`, `forbidden`, `provider`). |
 | `DELETE /integrations/{provider}`             | Admin | Deletes the stored tokens and asks the provider to revoke them: `{revoked_by_provider}`. 404 if not connected.                                                                                                                                                                                                                                               |
 
@@ -155,8 +155,21 @@ Agent tools (add them to an agent's allowlist; they work once an admin connects 
 | `slack.read_channel`    | 0     | Recent messages in a channel the app was added to.                                                                                      |
 | `slack.post_message`    | 2     | Post as the app. Approval required.                                                                                                     |
 
-Google access tokens are refreshed automatically shortly before they expire. If Google rejects
-the refresh token, the connection becomes `error` and tools say an admin must reconnect.
+Access tokens are refreshed automatically shortly before they expire; a rotated refresh token
+(Intuit, HubSpot) is stored at once. If the provider rejects the refresh token, the connection
+becomes `error` and tools and imports say an admin must reconnect.
+
+### Imports (HubSpot, QuickBooks)
+
+| Method & path                                       | Who    | Result                                                                                                                                                                                                                                                                                                                                                               |
+| --------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /integrations/hubspot/sync`                   | Admin  | Imports HubSpot contacts and deals into the CRM. Contacts match by HubSpot id, then by email (linked); new ones are added, empty fields filled, NEXUS values never overwritten. A deal is added only if one of its contacts is in NEXUS; its amount is exact, in the deal's or the portal's currency. Changes in HubSpot to imported deals are counted, not applied. |
+| `POST /integrations/quickbooks/sync` `{start, end}` | Admin  | Imports Payments and SalesReceipts (income) and Purchases (expenses) dated in the period (at most a year, not in the future; **422** otherwise) into the Finance ledger with `source: quickbooks`. Each transaction is imported once (`Payment:<id>`); refunds and zero amounts are skipped; voided or changed transactions are reported, never re-added or edited.  |
+| `GET /integrations/{provider}/syncs`                | Member | `hubspot` or `quickbooks`: the 20 latest runs with `status` (`succeeded`/`failed`), `params`, `stats` counters, `error`, who started it and when.                                                                                                                                                                                                                    |
+
+A run is one database transaction: if the provider fails part-way, nothing from it is saved and
+the run is recorded as `failed` with the reason. At most 2,000 records of each type are imported
+per run (`stats.truncated`). Runs are audited as `integration.imported` / `integration.import_failed`.
 
 ## Team
 
@@ -329,4 +342,4 @@ date (warnings); plus the Operations findings of critical and warning severity.
 
 ## Planned endpoint groups
 
-Microsoft 365, WhatsApp Business, HubSpot and QuickBooks integrations; plans and billing.
+Microsoft 365 and WhatsApp Business integrations; Xero; plans and billing.

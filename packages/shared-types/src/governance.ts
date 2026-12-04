@@ -59,7 +59,12 @@ export const integrationSchema = z.object({
 export type Integration = z.infer<typeof integrationSchema>;
 
 /** Hosts the browser may be sent to when connecting an integration. */
-const AUTHORIZE_HOSTS = new Set(["accounts.google.com", "slack.com"]);
+const AUTHORIZE_HOSTS = new Set([
+  "accounts.google.com",
+  "slack.com",
+  "app.hubspot.com",
+  "appcenter.intuit.com",
+]);
 
 export const connectStartSchema = z.object({
   authorize_url: z
@@ -94,11 +99,61 @@ const SCOPE_LABEL: Record<string, string> = {
   "groups:read": "List private channels the app is in",
   "groups:history": "Read private channels the app is in",
   "chat:write": "Post messages (approval required)",
+  oauth: "Basic HubSpot access",
+  "crm.objects.contacts.read": "Read HubSpot contacts",
+  "crm.objects.deals.read": "Read HubSpot deals",
+  "com.intuit.quickbooks.accounting": "QuickBooks accounting data",
 };
 
 /** Plain-language name for a granted OAuth scope; unknown scopes are shown as-is. */
 export function scopeLabel(scope: string): string {
   return SCOPE_LABEL[scope] ?? scope;
+}
+
+/** Integrations that import records (admin-started). */
+export const IMPORT_PROVIDERS = ["hubspot", "quickbooks"] as const;
+
+export const syncRunSchema = z.object({
+  id: z.uuid(),
+  provider: z.string(),
+  status: z.enum(["succeeded", "failed"]),
+  params: z.record(z.string(), z.unknown()),
+  stats: z.record(z.string(), z.unknown()),
+  error: z.string().nullable(),
+  started_by: z.string().nullable(),
+  started_at: z.iso.datetime({ offset: true }),
+  finished_at: z.iso.datetime({ offset: true }),
+  duration_seconds: z.number().int().nonnegative(),
+});
+export type SyncRun = z.infer<typeof syncRunSchema>;
+
+/** Counters an import reports, in display order, with plain-language labels. */
+const SYNC_STAT_LABEL: [key: string, label: string][] = [
+  ["contacts_created", "Contacts added"],
+  ["contacts_linked", "Existing contacts linked by email"],
+  ["contacts_filled", "Contacts with empty fields filled"],
+  ["contacts_unchanged", "Contacts already up to date"],
+  ["contacts_skipped", "Contacts skipped (no name or email, or email already linked)"],
+  ["deals_created", "Deals added"],
+  ["deals_unchanged", "Deals already imported"],
+  ["deals_differ_in_hubspot", "Deals that changed in HubSpot (NEXUS values kept)"],
+  ["deals_skipped_no_contact", "Deals skipped (no imported contact)"],
+  ["deals_without_currency", "Deal amounts left empty (no currency)"],
+  ["imported", "Transactions added"],
+  ["already_imported", "Transactions already imported"],
+  ["changed_in_quickbooks", "Transactions that changed in QuickBooks (ledger kept)"],
+  ["skipped_refunds", "Refunds and credits skipped"],
+  ["skipped_zero", "Zero-amount transactions skipped"],
+  ["skipped_invalid", "Unreadable transactions skipped"],
+  ["skipped_future", "Future-dated transactions skipped"],
+];
+
+/** The non-zero counters of an import run, labelled. */
+export function syncStatLines(stats: Record<string, unknown>): { label: string; value: number }[] {
+  return SYNC_STAT_LABEL.flatMap(([key, label]) => {
+    const value = stats[key];
+    return typeof value === "number" && value > 0 ? [{ label, value }] : [];
+  });
 }
 
 export const webhookSchema = z.object({

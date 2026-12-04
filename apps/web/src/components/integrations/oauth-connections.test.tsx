@@ -51,12 +51,39 @@ const WEBHOOKS = {
   oauth: false,
 };
 
-function mockApi(items: unknown[], connect: unknown = null) {
+const QUICKBOOKS_CONNECTED = {
+  ...BASE,
+  key: "quickbooks",
+  name: "QuickBooks Online",
+  status: "connected",
+  detail: "Connected as Acme Books.",
+  account_name: "Acme Books",
+  scopes: ["com.intuit.quickbooks.accounting"],
+  connected_at: "2026-12-04T09:00:00Z",
+};
+const RUN = {
+  id: "9a1c1a5e-6c3e-4c51-9d7a-0d8f5c7b2a11",
+  provider: "quickbooks",
+  status: "succeeded",
+  params: { start: "2026-11-01", end: "2026-11-30" },
+  stats: { imported: 3, already_imported: 0, skipped_refunds: 1, truncated: false },
+  error: null,
+  started_by: "Ada Lovelace",
+  started_at: "2026-12-04T09:00:00Z",
+  finished_at: "2026-12-04T09:00:02Z",
+  duration_seconds: 2,
+};
+
+function mockApi(items: unknown[], connect: unknown = null, runs: unknown[] = []) {
   return vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
     const url = String(input);
     if (init?.method === "POST" && url.endsWith("/connect")) {
       return Promise.resolve(Response.json(connect));
     }
+    if (init?.method === "POST" && url.endsWith("/sync")) {
+      return Promise.resolve(Response.json(RUN));
+    }
+    if (url.endsWith("/syncs")) return Promise.resolve(Response.json(runs));
     return Promise.resolve(Response.json(items));
   });
 }
@@ -155,5 +182,44 @@ describe("OAuthConnections", () => {
     search = new URLSearchParams({ connected: "slack" });
     renderAs("admin");
     expect(await screen.findByText("Slack is connected.")).toBeInTheDocument();
+  });
+
+  it("lets an admin import a QuickBooks period and shows what the run did", async () => {
+    const fetchMock = mockApi([QUICKBOOKS_CONNECTED], null, [
+      {
+        ...RUN,
+        id: "1b1c1a5e-6c3e-4c51-9d7a-0d8f5c7b2a11",
+        status: "failed",
+        stats: {},
+        error: "QuickBooks answered HTTP 500.",
+      },
+    ]);
+    renderAs("admin");
+    const history = await screen.findByRole("list", { name: "Recent imports" });
+    expect(history).toHaveTextContent("Import failed");
+    expect(history).toHaveTextContent("Nothing from this run was saved.");
+
+    const from = screen.getByLabelText("From");
+    await userEvent.clear(from);
+    await userEvent.type(from, "2026-11-01");
+    const to = screen.getByLabelText("To");
+    await userEvent.clear(to);
+    await userEvent.type(to, "2026-11-30");
+    await userEvent.click(screen.getByRole("button", { name: "Import from QuickBooks Online" }));
+    await vi.waitFor(() => {
+      const call = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/quickbooks/sync"));
+      expect(call?.[1]?.body).toBe(JSON.stringify({ start: "2026-11-01", end: "2026-11-30" }));
+    });
+  });
+
+  it("shows members the import history but not the import controls", async () => {
+    mockApi([QUICKBOOKS_CONNECTED], null, [RUN]);
+    renderAs("member");
+    const history = await screen.findByRole("list", { name: "Recent imports" });
+    expect(history).toHaveTextContent("by Ada Lovelace");
+    expect(history).toHaveTextContent("Transactions added3");
+    expect(history).toHaveTextContent("Refunds and credits skipped1");
+    expect(history).not.toHaveTextContent("Transactions already imported");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });

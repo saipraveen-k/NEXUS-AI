@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { connectStartSchema, integrationSchema, scopeLabel } from "./governance";
+import {
+  connectStartSchema,
+  integrationSchema,
+  scopeLabel,
+  syncRunSchema,
+  syncStatLines,
+} from "./governance";
 
 describe("integration connections", () => {
   it("only sends the browser to known provider hosts over https", () => {
@@ -10,6 +16,9 @@ describe("integration connections", () => {
       connectStartSchema.safeParse({ authorize_url: "https://slack.com/oauth/v2/authorize" })
         .success,
     ).toBe(true);
+    for (const host of ["app.hubspot.com/oauth/authorize", "appcenter.intuit.com/connect/oauth2"]) {
+      expect(connectStartSchema.safeParse({ authorize_url: `https://${host}` }).success).toBe(true);
+    }
     expect(
       connectStartSchema.safeParse({ authorize_url: "https://evil.example/auth" }).success,
     ).toBe(false);
@@ -32,5 +41,31 @@ describe("integration connections", () => {
     });
     expect(parsed.oauth).toBe(false);
     expect(parsed.scopes).toEqual([]);
+  });
+
+  it("describes an import run with only the counters that happened", () => {
+    const run = syncRunSchema.parse({
+      id: "6f1c1a5e-6c3e-4c51-9d7a-0d8f5c7b2a11",
+      provider: "quickbooks",
+      status: "succeeded",
+      params: { start: "2026-11-01", end: "2026-11-30" },
+      stats: {
+        imported: 3,
+        already_imported: 0,
+        skipped_refunds: 1,
+        truncated: false,
+        by_type: {},
+      },
+      error: null,
+      started_by: "Ada",
+      started_at: "2026-12-04T09:00:00Z",
+      finished_at: "2026-12-04T09:00:02Z",
+      duration_seconds: 2,
+    });
+    expect(syncStatLines(run.stats)).toEqual([
+      { label: "Transactions added", value: 3 },
+      { label: "Refunds and credits skipped", value: 1 },
+    ]);
+    expect(scopeLabel("crm.objects.deals.read")).toBe("Read HubSpot deals");
   });
 });

@@ -109,6 +109,7 @@ def integration_settings(**overrides: object) -> Settings:
 
 
 TABLES_TO_TRUNCATE = (
+    "integration_syncs",
     "integration_connections",
     "executive_reports",
     "marketing_results",

@@ -246,12 +246,17 @@ def test_status_is_honest_about_configuration(make_api: Any) -> None:
     assert google["oauth"] is True
     assert "/api/v1/integrations/oauth/google_workspace/callback" in google["detail"]
     assert "GOOGLE_OAUTH_CLIENT_ID" in google["detail"]
-    for planned in ("hubspot", "quickbooks", "microsoft_365", "whatsapp_business"):
+    for key, env in (("hubspot", "HUBSPOT_CLIENT_ID"), ("quickbooks", "QUICKBOOKS_CLIENT_ID")):
+        item = _integration(api, key)
+        assert item["status"] == "not_configured"
+        assert env in item["detail"]
+    for planned in ("microsoft_365", "whatsapp_business"):
         assert _integration(api, planned)["status"] == "planned"  # adding keys wouldn't help
     refused = api.post(f"{INTEGRATIONS}/google_workspace/connect")
     assert refused.status_code == 409
     assert refused.json()["error"]["code"] == "not_configured"
-    assert api.post(f"{INTEGRATIONS}/hubspot/connect").status_code == 404
+    assert api.post(f"{INTEGRATIONS}/hubspot/connect").status_code == 409
+    assert api.post(f"{INTEGRATIONS}/microsoft_365/connect").status_code == 404
 
 
 def test_google_connect_flow_uses_pkce_state_and_encrypted_tokens(

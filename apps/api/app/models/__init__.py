@@ -24,7 +24,7 @@ from app.models.finance import (
     Transaction,
 )
 from app.models.governance import Approval, ApprovalStatus, Draft, WebhookEndpoint
-from app.models.integration import IntegrationConnection
+from app.models.integration import IntegrationConnection, IntegrationSync
 from app.models.invitation import Invitation
 from app.models.knowledge import DocumentStatus, KnowledgeChunk, KnowledgeDocument
 from app.models.marketing import (
@@ -71,6 +71,7 @@ __all__ = [
     "ExecutiveReport",
     "FinanceImport",
     "IntegrationConnection",
+    "IntegrationSync",
     "Interaction",
     "InteractionKind",
     "Invitation",

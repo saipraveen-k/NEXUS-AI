@@ -34,7 +34,8 @@ Delivery is phase by phase and task by task. Module `phase` values in
 | PDF and Word text extraction                                                                                                                                    | Planned                                         |
 | Finance: append-only ledger with admin voids, CSV import with preview, per-currency summaries, monthly budgets, invoices with exact tax, read-only agent tools  | **Done**                                        |
 | Finance Intelligence page                                                                                                                                       | **Done**                                        |
-| Accounting-system integrations (bank feeds, QuickBooks, Xero), multi-currency conversion with recorded rates                                                    | Planned (Phase 4)                               |
+| QuickBooks Online import into the ledger (Phase 4)                                                                                                              | **Done** (needs an Intuit app)                  |
+| Bank feeds, Xero, multi-currency conversion with recorded rates                                                                                                 | Planned                                         |
 | Marketing: campaigns, content review bound to a content hash, calendar, recorded results with sources, agent read and draft tools                               | **Done**                                        |
 | Marketing Intelligence page                                                                                                                                     | **Done**                                        |
 | Posting to social networks and email platforms, importing channel analytics                                                                                     | Planned (Phase 4, through the approval gateway) |
@@ -53,7 +54,9 @@ Delivery is phase by phase and task by task. Module `phase` values in
 | Slack: list and read channels, post with approval                                                                                   | **Done** (needs a Slack app)        |
 | Connected Apps page: connect, reconnect, disconnect, granted permissions                                                            | **Done**                            |
 | Microsoft 365, WhatsApp Business                                                                                                    | Planned                             |
-| HubSpot CRM sync, QuickBooks / Xero accounting import                                                                               | Planned                             |
+| HubSpot import: contacts and deals into the CRM, add and fill only                                                                  | **Done** (needs a HubSpot app)      |
+| QuickBooks Online import: payments, sales receipts, purchases into the ledger                                                       | **Done** (needs an Intuit app)      |
+| Xero; scheduled or two-way CRM/accounting sync                                                                                      | Planned                             |
 | Inbound sync (new email or Slack message triggers a workflow)                                                                       | Planned                             |
 
 ## Phase 5: Enterprise and commercialization

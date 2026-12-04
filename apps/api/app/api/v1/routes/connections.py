@@ -1,21 +1,26 @@
-"""OAuth connections (Google Workspace, Slack).
+"""OAuth connections (Google Workspace, Slack, HubSpot, QuickBooks) and their imports.
 
-Admins connect and disconnect. Connecting returns the provider's authorization URL; the
+Admins connect, disconnect and start imports; any member can read the import history.
+Connecting returns the provider's authorization URL; the
 provider sends the browser back to the callback, which checks the single-use state, that the
 same signed-in admin started it, exchanges the code, stores the tokens encrypted and
 redirects to the web app's Integrations page with a short result code.
 """
 
-from typing import Annotated
+import uuid
+from datetime import date, datetime
+from typing import Annotated, Any
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from app.api.deps import (
     FactoryDep,
     OrgContext,
+    OrgContextDep,
+    OrgDbDep,
     RequestContextDep,
     SettingsDep,
     get_principal,
@@ -24,13 +29,14 @@ from app.api.deps import (
     resolve_org_context,
 )
 from app.core.config import Settings
-from app.core.errors import AppError
+from app.core.errors import AppError, NotFoundError
 from app.core.logging import get_logger
 from app.db.session import tenant_session
 from app.integrations import oauth
 from app.integrations.oauth import ProviderError
 from app.models.organization import MembershipRole
 from app.schemas.errors import error_responses
+from app.services import imports
 from app.services import integrations as service
 
 router = APIRouter(prefix="/integrations", tags=["integrations"])
@@ -44,6 +50,29 @@ class ConnectOut(BaseModel):
 
 class DisconnectOut(BaseModel):
     revoked_by_provider: bool
+
+
+class SyncRunOut(BaseModel):
+    id: uuid.UUID
+    provider: str
+    status: str
+    params: dict[str, Any]
+    stats: dict[str, Any]
+    error: str | None
+    started_by: str | None
+    started_at: datetime
+    finished_at: datetime
+    duration_seconds: int
+
+
+class QuickBooksImportIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    start: date
+    end: date
+
+
+IMPORT_PROVIDERS = ("hubspot", "quickbooks")
 
 
 @router.post(
@@ -83,6 +112,7 @@ async def callback(
     code: str | None = None,
     state: str | None = None,
     error: str | None = None,
+    realm_id: Annotated[str | None, Query(alias="realmId", max_length=40)] = None,
 ) -> RedirectResponse:
     pending = await service.consume_state(get_redis(request), state or "")
     if pending is None or pending.provider != provider:
@@ -104,7 +134,9 @@ async def callback(
 
     spec = service.get_provider(provider)
     try:
-        grant = await oauth.exchange_code(spec, settings, code=code, verifier=pending.verifier)
+        grant = await oauth.exchange_code(
+            spec, settings, code=code, verifier=pending.verifier, realm_id=realm_id
+        )
     except ProviderError as exc:
         log.warning("integration.connect_failed", provider=provider, reason=exc.message)
         return _back(settings, provider=provider, error="provider")
@@ -139,3 +171,53 @@ async def disconnect(
             session, provider=spec, org=org, settings=settings, ctx=ctx
         )
     return DisconnectOut(revoked_by_provider=revoked)
+
+
+@router.post(
+    "/hubspot/sync",
+    response_model=SyncRunOut,
+    responses=error_responses(401, 403, 404),
+    summary="Import HubSpot contacts and deals into the CRM (adds and fills, never overwrites)",
+)
+async def sync_hubspot(
+    org: AdminDep, settings: SettingsDep, factory: FactoryDep, ctx: RequestContextDep
+) -> SyncRunOut:
+    async with tenant_session(
+        factory, user_id=org.principal.user_id, organization_id=org.organization_id
+    ) as session:
+        run = await imports.import_hubspot(session, org=org, settings=settings, ctx=ctx)
+        return SyncRunOut(**await imports.describe(session, run))
+
+
+@router.post(
+    "/quickbooks/sync",
+    response_model=SyncRunOut,
+    responses=error_responses(401, 403, 404, 422),
+    summary="Import QuickBooks payments, sales receipts and expenses into the Finance ledger",
+)
+async def sync_quickbooks(
+    body: QuickBooksImportIn,
+    org: AdminDep,
+    settings: SettingsDep,
+    factory: FactoryDep,
+    ctx: RequestContextDep,
+) -> SyncRunOut:
+    async with tenant_session(
+        factory, user_id=org.principal.user_id, organization_id=org.organization_id
+    ) as session:
+        run = await imports.import_quickbooks(
+            session, org=org, settings=settings, ctx=ctx, start=body.start, end=body.end
+        )
+        return SyncRunOut(**await imports.describe(session, run))
+
+
+@router.get(
+    "/{provider}/syncs",
+    response_model=list[SyncRunOut],
+    responses=error_responses(401, 404),
+    summary="Recent import runs (newest first)",
+)
+async def list_syncs(provider: str, _org: OrgContextDep, session: OrgDbDep) -> list[SyncRunOut]:
+    if provider not in IMPORT_PROVIDERS:
+        raise NotFoundError("Unknown import source.")
+    return [SyncRunOut(**run) for run in await imports.list_runs(session, provider)]

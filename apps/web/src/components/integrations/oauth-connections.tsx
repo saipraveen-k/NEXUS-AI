@@ -4,6 +4,7 @@ import {
   CONNECT_ERROR_MESSAGE,
   connectStartSchema,
   disconnectResultSchema,
+  IMPORT_PROVIDERS,
   type Integration,
   integrationSchema,
   roleAtLeast,
@@ -24,11 +25,16 @@ import { useOrgHeaders } from "@/hooks/use-agents";
 import { apiRequest } from "@/lib/api/client";
 import { formatRelative } from "@/lib/format";
 
+import { ImportRuns } from "./import-runs";
+
 const PROVIDER_TOOLS: Record<string, string> = {
   google_workspace:
     "Agents can search and read Gmail and list calendar events. Sending email and creating events always wait for approval.",
   slack:
     "Agents can list channels and read the ones the app was added to. Every post waits for approval.",
+  hubspot: "Read-only access to HubSpot contacts and deals, imported into the CRM by an admin.",
+  quickbooks:
+    "Read-only access to QuickBooks transactions, imported into the Finance ledger by an admin.",
 };
 
 function useIntegrationList() {
@@ -72,7 +78,7 @@ export function ConnectResult({ integrations }: { integrations: Integration[] })
   return null;
 }
 
-/** OAuth integrations (Google Workspace, Slack): honest status and admin controls. */
+/** OAuth integrations: honest status, admin controls and (HubSpot, QuickBooks) imports. */
 export function OAuthConnections() {
   const integrations = useIntegrationList();
   if (integrations.isPending) return <Skeleton className="h-40" />;
@@ -167,6 +173,13 @@ function ConnectionCard({ item }: { item: Integration }) {
               </ul>
             ) : null}
           </div>
+        ) : null}
+        {linked && (IMPORT_PROVIDERS as readonly string[]).includes(item.key) ? (
+          <ImportRuns
+            provider={item.key}
+            name={item.name}
+            canImport={isAdmin && item.status === "connected"}
+          />
         ) : null}
         {connect.isError ? <FormAlert>{connect.error.message}</FormAlert> : null}
         {disconnect.isError ? <FormAlert>{disconnect.error.message}</FormAlert> : null}
