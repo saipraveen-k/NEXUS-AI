@@ -1,8 +1,8 @@
 """Built-in tools available today.
 
 Only tools that actually work are registered. CRM and knowledge tools live in
-``business.py``; external integrations (email, calendar, accounting) add their
-tools when they ship.
+``business.py``; Google Workspace and Slack tools in ``google.py`` and ``slack.py``
+(they need an admin to connect the account first).
 """
 
 from datetime import UTC, datetime
@@ -19,9 +19,11 @@ from app.services import organizations as org_service
 from app.tools.business import register_business_tools
 from app.tools.executive import register_executive_tools
 from app.tools.finance import register_finance_tools
+from app.tools.google import register_google_tools
 from app.tools.marketing import register_marketing_tools
 from app.tools.operations import register_operations_tools
 from app.tools.registry import ActionLevel, ToolContext, ToolRegistry, ToolSpec
+from app.tools.slack import register_slack_tools
 
 
 class ToolExecutionError(Exception):
@@ -214,6 +216,8 @@ def build_registry() -> ToolRegistry:
     register_marketing_tools(registry)
     register_operations_tools(registry)
     register_executive_tools(registry)
+    register_google_tools(registry)
+    register_slack_tools(registry)
     return registry
 
 

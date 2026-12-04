@@ -128,6 +128,36 @@ TypeScript mirrors of these schemas live in `packages/shared-types/src/`.
 `/integrations` (catalog with honest connection status, webhook endpoints, drafts). See
 `docs/security/README.md` for the approval gateway's guarantees.
 
+### OAuth connections (Google Workspace, Slack)
+
+`GET /integrations` lists every integration with `status`: `connected`, `available` (the OAuth
+app is configured; an admin can connect), `error` (the provider rejected the stored access;
+reconnect), `not_configured` (`detail` gives the setup steps and the redirect URI) or `planned`
+(not built yet: Microsoft 365, WhatsApp Business, HubSpot, QuickBooks). OAuth entries add
+`oauth: true`, `account_name`, granted `scopes` and `connected_at`. Tokens are never returned.
+
+| Method & path                                 | Who   | Result                                                                                                                                                                                                                                                                                                                                                       |
+| --------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /integrations/{provider}/connect`       | Admin | `{authorize_url}` for `google_workspace` or `slack`. 409 `not_configured` without the OAuth app; 503 without `CREDENTIALS_ENCRYPTION_KEY`.                                                                                                                                                                                                                   |
+| `GET /integrations/oauth/{provider}/callback` | —     | The provider's redirect. Checks the single-use state (10 minutes, bound to the admin and organization that started it), exchanges the code (PKCE for Google), stores the tokens encrypted and redirects (303) to `{PUBLIC_WEB_URL}/integrations?connected=<provider>` or `?error=<code>` (`invalid_state`, `denied`, `signed_out`, `forbidden`, `provider`). |
+| `DELETE /integrations/{provider}`             | Admin | Deletes the stored tokens and asks the provider to revoke them: `{revoked_by_provider}`. 404 if not connected.                                                                                                                                                                                                                                               |
+
+Agent tools (add them to an agent's allowlist; they work once an admin connects the account):
+
+| Tool                    | Level | What it does                                                                                                                            |
+| ----------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `gmail.search`          | 0     | Gmail search; sender, recipients, subject, date, snippet.                                                                               |
+| `gmail.read`            | 0     | One message's headers and plain-text body (HTML is reduced to text).                                                                    |
+| `gmail.send`            | 2     | Plain-text email. Approval required; `Message-ID` is derived from the approval id.                                                      |
+| `calendar.list_events`  | 0     | Upcoming events on the primary calendar.                                                                                                |
+| `calendar.create_event` | 2     | Event with optional attendees and invitations. Approval required; the event id is the approval id, so a retry can't create a duplicate. |
+| `slack.list_channels`   | 0     | Channels and whether the app is in them.                                                                                                |
+| `slack.read_channel`    | 0     | Recent messages in a channel the app was added to.                                                                                      |
+| `slack.post_message`    | 2     | Post as the app. Approval required.                                                                                                     |
+
+Google access tokens are refreshed automatically shortly before they expire. If Google rejects
+the refresh token, the connection becomes `error` and tools say an admin must reconnect.
+
 ## Team
 
 | Method & path                                            | Who                   | Result                                                                                                                                    |
@@ -299,4 +329,4 @@ date (warnings); plus the Operations findings of critical and warning severity.
 
 ## Planned endpoint groups
 
-OAuth integrations, plans and billing.
+Microsoft 365, WhatsApp Business, HubSpot and QuickBooks integrations; plans and billing.

@@ -45,7 +45,16 @@ Delivery is phase by phase and task by task. Module `phase` values in
 
 ## Phase 4: Integrations
 
-Google Workspace, Gmail, Calendar, Slack, CRM and accounting integrations, webhooks.
+| Scope                                                                                                                               | Status                              |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| Signed outbound webhooks through the approval gateway (Task 005)                                                                    | **Done**                            |
+| OAuth connection framework: single-use state, PKCE, encrypted tokens, refresh, revoke on disconnect, honest status with setup steps | **Done**                            |
+| Google Workspace: Gmail search/read, send with approval; Calendar list, create with approval                                        | **Done** (needs a Google OAuth app) |
+| Slack: list and read channels, post with approval                                                                                   | **Done** (needs a Slack app)        |
+| Connected Apps page: connect, reconnect, disconnect, granted permissions                                                            | **Done**                            |
+| Microsoft 365, WhatsApp Business                                                                                                    | Planned                             |
+| HubSpot CRM sync, QuickBooks / Xero accounting import                                                                               | Planned                             |
+| Inbound sync (new email or Slack message triggers a workflow)                                                                       | Planned                             |
 
 ## Phase 5: Enterprise and commercialization
 

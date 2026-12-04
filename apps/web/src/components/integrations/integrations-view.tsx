@@ -23,7 +23,7 @@ import {
   TriangleAlert,
   Webhook as WebhookIcon,
 } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, Suspense, useState } from "react";
 import { z } from "zod";
 
 import { useSession } from "@/components/providers/session-provider";
@@ -37,6 +37,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useOrgHeaders } from "@/hooks/use-agents";
 import { apiRequest } from "@/lib/api/client";
 import { formatRelative } from "@/lib/format";
+
+import { OAuthConnections } from "./oauth-connections";
 
 function useIntegrations() {
   const { organization } = useSession();
@@ -64,6 +66,7 @@ const STATUS_BADGE: Record<
 > = {
   connected: { label: "Connected", tone: "success" },
   available: { label: "Available", tone: "info" },
+  error: { label: "Needs reconnecting", tone: "warning" },
   not_configured: { label: "Not configured", tone: "warning" },
   planned: { label: "Planned", tone: "neutral" },
 };
@@ -108,7 +111,7 @@ export function MarketplaceView() {
   );
 }
 
-/** Connected Apps: the organization's live connections (webhooks today). */
+/** Connected Apps: OAuth connections (Google Workspace, Slack) and outbound webhooks. */
 export function ConnectedAppsView() {
   const { organization } = useSession();
   const isAdmin = roleAtLeast(organization.role, "admin");
@@ -119,6 +122,10 @@ export function ConnectedAppsView() {
 
   return (
     <div className="space-y-4">
+      <Suspense fallback={<Skeleton className="h-40" />}>
+        <OAuthConnections />
+      </Suspense>
+
       {secret ? (
         <SecretOnce name={secret.name} secret={secret.value} onDone={() => setSecret(null)} />
       ) : null}

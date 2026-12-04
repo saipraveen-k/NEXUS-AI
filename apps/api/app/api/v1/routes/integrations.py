@@ -21,6 +21,7 @@ from app.core.config import Settings
 from app.core.crypto import decrypt, encrypt
 from app.core.errors import ConflictError, NotFoundError
 from app.integrations.catalog import INTEGRATIONS, integration_status
+from app.integrations.oauth import PROVIDERS
 from app.integrations.webhooks import (
     WebhookDeliveryError,
     deliver,
@@ -32,6 +33,7 @@ from app.models.governance import Draft, WebhookEndpoint
 from app.models.organization import MembershipRole
 from app.schemas.errors import error_responses
 from app.services import audit
+from app.services import integrations as integration_service
 
 router = APIRouter(tags=["integrations"])
 AdminDep = Annotated[OrgContext, Depends(require_role(MembershipRole.ADMIN))]
@@ -50,9 +52,14 @@ class IntegrationOut(BaseModel):
     name: str
     category: str
     description: str
-    status: str  # available | connected | not_configured | planned
+    status: str  # available | connected | error | not_configured | planned
     detail: str
     connected_count: int
+    # OAuth integrations: an admin can connect, reconnect or disconnect it.
+    oauth: bool = False
+    account_name: str | None = None
+    scopes: list[str] = []
+    connected_at: datetime | None = None
 
 
 class WebhookOut(BaseModel):
@@ -135,13 +142,21 @@ async def list_integrations(
         )
         or 0
     )
-    return [
-        IntegrationOut(
-            **{k: v for k, v in item.items() if k != "requires"},
-            **integration_status(item, settings, webhook_count),
+    connected = await integration_service.connections(session)
+    out: list[IntegrationOut] = []
+    for item in INTEGRATIONS:
+        connection = connected.get(item["key"])
+        out.append(
+            IntegrationOut(
+                **{k: v for k, v in item.items() if k != "requires"},
+                **integration_status(item, settings, webhook_count, connection),
+                oauth=item["key"] in PROVIDERS,
+                account_name=connection.account_name if connection else None,
+                scopes=connection.scopes if connection else [],
+                connected_at=connection.updated_at if connection else None,
+            )
         )
-        for item in INTEGRATIONS
-    ]
+    return out
 
 
 async def _check_target(url: str, settings: Settings) -> str:

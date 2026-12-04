@@ -6,6 +6,7 @@ from app.api.v1.routes import (
     approvals,
     audit_logs,
     auth,
+    connections,
     crm,
     executive,
     finance,
@@ -34,6 +35,7 @@ api_router.include_router(agents.router)
 api_router.include_router(tasks.router)
 api_router.include_router(approvals.router)
 api_router.include_router(integrations.router)
+api_router.include_router(connections.router)
 api_router.include_router(team.router)
 api_router.include_router(workflows.router)
 api_router.include_router(crm.router)

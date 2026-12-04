@@ -48,11 +48,58 @@ export const integrationSchema = z.object({
   name: z.string(),
   category: z.string(),
   description: z.string(),
-  status: z.enum(["available", "connected", "not_configured", "planned"]),
+  status: z.enum(["available", "connected", "error", "not_configured", "planned"]),
   detail: z.string(),
   connected_count: z.number().int(),
+  oauth: z.boolean().default(false),
+  account_name: z.string().nullable().default(null),
+  scopes: z.array(z.string()).default([]),
+  connected_at: z.iso.datetime({ offset: true }).nullable().default(null),
 });
 export type Integration = z.infer<typeof integrationSchema>;
+
+/** Hosts the browser may be sent to when connecting an integration. */
+const AUTHORIZE_HOSTS = new Set(["accounts.google.com", "slack.com"]);
+
+export const connectStartSchema = z.object({
+  authorize_url: z
+    .url({ protocol: /^https$/ })
+    .refine(
+      (value) => AUTHORIZE_HOSTS.has(new URL(value).hostname),
+      "Unexpected authorization host",
+    ),
+});
+
+export const disconnectResultSchema = z.object({ revoked_by_provider: z.boolean() });
+
+/** Result codes the API's OAuth callback puts in the Integrations page URL. */
+export const CONNECT_ERROR_MESSAGE: Record<string, string> = {
+  invalid_state:
+    "The connection request expired or was started by someone else. Start it again from this page.",
+  denied: "Permission wasn't granted, so nothing was connected.",
+  signed_out: "You were signed out while connecting. Sign in and start again.",
+  forbidden: "Only admins of this organization can connect integrations.",
+  provider:
+    "The provider didn't accept the connection. Try again, or check the OAuth app settings.",
+};
+
+const SCOPE_LABEL: Record<string, string> = {
+  openid: "Sign-in identity",
+  email: "Account email address",
+  "https://www.googleapis.com/auth/gmail.readonly": "Read Gmail",
+  "https://www.googleapis.com/auth/gmail.send": "Send Gmail (approval required)",
+  "https://www.googleapis.com/auth/calendar.events": "Calendar events (creating needs approval)",
+  "channels:read": "List public channels",
+  "channels:history": "Read public channels the app is in",
+  "groups:read": "List private channels the app is in",
+  "groups:history": "Read private channels the app is in",
+  "chat:write": "Post messages (approval required)",
+};
+
+/** Plain-language name for a granted OAuth scope; unknown scopes are shown as-is. */
+export function scopeLabel(scope: string): string {
+  return SCOPE_LABEL[scope] ?? scope;
+}
 
 export const webhookSchema = z.object({
   id: z.uuid(),
