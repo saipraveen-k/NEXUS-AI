@@ -95,6 +95,12 @@ class ProviderStatus:
     detail: str
 
 
+NO_PROVIDER_MESSAGE = (
+    "No AI provider is connected. Set GEMINI_API_KEY (Google, free tier available) or "
+    "ANTHROPIC_API_KEY (Claude) on the API server and worker, then restart them."
+)
+
+
 class ProviderNotConfiguredError(AppError):
     status_code = 503
     code = "provider_not_configured"

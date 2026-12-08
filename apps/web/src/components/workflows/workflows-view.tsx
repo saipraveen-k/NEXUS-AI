@@ -79,7 +79,8 @@ export function WorkflowsView() {
         <div className="flex gap-2 rounded-md border border-warning/40 bg-warning-subtle p-3 text-[13px] text-fg">
           <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
           <p>
-            Claude is not configured, so workflows can be built but not run. Set{" "}
+            No AI provider is configured, so workflows can be built but not run. Set{" "}
+            <code className="font-mono text-xs">GEMINI_API_KEY</code> or{" "}
             <code className="font-mono text-xs">ANTHROPIC_API_KEY</code> on the API and worker.
           </p>
         </div>

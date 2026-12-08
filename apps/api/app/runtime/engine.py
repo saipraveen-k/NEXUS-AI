@@ -369,7 +369,7 @@ async def _loop(
         if result.stop_reason == "refusal":
             raise RunFailedError(
                 "refused",
-                "Claude declined this request"
+                "The model declined this request"
                 + (f" ({result.refusal_category})." if result.refusal_category else "."),
             )
         if result.stop_reason == "max_tokens":

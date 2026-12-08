@@ -118,6 +118,12 @@ class AnthropicProvider:
             ) from exc
         except anthropic.BadRequestError as exc:
             logger.error("ai.provider_bad_request", detail=str(exc.message)[:500])
+            if _is_billing_error(exc):
+                raise ProviderError(
+                    "The Claude account for ANTHROPIC_API_KEY has no API credits left. Add "
+                    "credits under Plans & Billing in the Claude Console, then try again.",
+                    code="provider_billing",
+                ) from exc
             raise ProviderError(
                 "Claude rejected the request. Check the agent's configuration.",
                 code="provider_bad_request",
@@ -154,6 +160,11 @@ class AnthropicProvider:
     async def aclose(self) -> None:
         if self._client is not None:
             await self._client.close()
+
+
+def _is_billing_error(exc: anthropic.BadRequestError) -> bool:
+    """Anthropic reports an exhausted credit balance as a 400 invalid_request_error."""
+    return "credit balance" in str(exc.message).lower()
 
 
 def _to_result(response: Any) -> GenerationResult:

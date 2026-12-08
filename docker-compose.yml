@@ -39,6 +39,15 @@ services:
       timeout: 3s
       retries: 20
 
+  # Local development only: catches every email the app sends (SMTP on 1025) and shows it in
+  # a web inbox on http://localhost:8025. Nothing is delivered to real addresses.
+  mailpit:
+    image: axllent/mailpit:v1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+
   api:
     profiles: ["app"]
     build:

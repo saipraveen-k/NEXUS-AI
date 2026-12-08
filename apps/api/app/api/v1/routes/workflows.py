@@ -11,8 +11,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body, Depends, Query, Response, status
 from redis.exceptions import RedisError
 
-from app.ai.anthropic_provider import NOT_CONFIGURED_MESSAGE
-from app.ai.provider import ModelProvider, ProviderNotConfiguredError
+from app.ai.provider import NO_PROVIDER_MESSAGE, ModelProvider, ProviderNotConfiguredError
 from app.api.deps import (
     FactoryDep,
     OrgContext,
@@ -146,7 +145,7 @@ async def start_run(
     body: WorkflowRunCreate | None = None,
 ) -> WorkflowRunOut:
     if not provider.configured:
-        raise ProviderNotConfiguredError(NOT_CONFIGURED_MESSAGE)
+        raise ProviderNotConfiguredError(NO_PROVIDER_MESSAGE)
     return await service.start_run(
         session,
         org=org,
@@ -213,7 +212,7 @@ async def workflow_hook(
     if len(token) > 100:
         raise NotFoundError("Unknown webhook.")
     if not provider.configured:
-        raise ProviderNotConfiguredError(NOT_CONFIGURED_MESSAGE)
+        raise ProviderNotConfiguredError(NO_PROVIDER_MESSAGE)
     try:
         # Keyed by the token's hash so the secret itself never reaches Redis.
         result = await limiter.hit(

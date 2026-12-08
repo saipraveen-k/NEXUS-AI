@@ -96,9 +96,12 @@ class Settings(BaseSettings):
     email_from: str | None = None
 
     # --- AI providers ------------------------------------------------------
-    # Server-side only. Without it, agents can be configured but not run.
+    # Server-side only. With neither key set, agents can be configured but not run.
     anthropic_api_key: SecretStr | None = None
     anthropic_base_url: str | None = None
+    # Google Gemini through its OpenAI-compatible endpoint (free tier available).
+    gemini_api_key: SecretStr | None = None
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
     ai_request_timeout_seconds: float = Field(default=120, gt=0, le=900)
     agent_test_runs_per_hour: int = Field(default=30, ge=1)
 

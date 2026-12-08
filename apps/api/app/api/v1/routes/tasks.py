@@ -10,8 +10,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Response, status
 from redis.exceptions import RedisError
 
-from app.ai.anthropic_provider import NOT_CONFIGURED_MESSAGE
-from app.ai.provider import ModelProvider, ProviderNotConfiguredError
+from app.ai.provider import NO_PROVIDER_MESSAGE, ModelProvider, ProviderNotConfiguredError
 from app.api.deps import (
     OrgContext,
     OrgContextDep,
@@ -82,7 +81,7 @@ async def create_task(
     ctx: RequestContextDep,
 ) -> TaskOut:
     if not provider.configured:
-        raise ProviderNotConfiguredError(NOT_CONFIGURED_MESSAGE)
+        raise ProviderNotConfiguredError(NO_PROVIDER_MESSAGE)
     await _enforce_task_rate(limiter, org, settings.tasks_per_hour)
     return await task_service.create_task(session, org=org, data=body, ctx=ctx)
 
@@ -177,7 +176,7 @@ async def retry_task(
     ctx: RequestContextDep,
 ) -> TaskOut:
     if not provider.configured:
-        raise ProviderNotConfiguredError(NOT_CONFIGURED_MESSAGE)
+        raise ProviderNotConfiguredError(NO_PROVIDER_MESSAGE)
     await _enforce_task_rate(limiter, org, settings.tasks_per_hour)
     return await task_service.retry_task(session, task_id=task_id, org=org, ctx=ctx)
 

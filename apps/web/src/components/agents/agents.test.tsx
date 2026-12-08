@@ -42,8 +42,15 @@ const notConfigured: ProviderStatus = {
   checked_at: null,
 };
 
+const geminiNotConfigured: ProviderStatus = {
+  ...notConfigured,
+  provider: "gemini",
+  detail: "Gemini is not connected.",
+};
+
 const CATALOG: AiCatalog = {
   provider: notConfigured,
+  providers: [notConfigured, geminiNotConfigured],
   models: [
     {
       id: "claude-opus-5-5",
@@ -132,12 +139,15 @@ function routeFetch(routes: Record<string, unknown>) {
 }
 
 describe("AgentsView", () => {
-  it("explains how to connect Claude and offers templates to admins", async () => {
+  it("explains how to connect a provider and offers templates to admins", async () => {
     const fetchSpy = routeFetch({ "/ai/catalog": CATALOG, "/agents": [] });
     renderInOrg(<AgentsView />);
 
-    expect(await screen.findByText("Not connected")).toBeInTheDocument();
+    expect(await screen.findAllByText("Not connected")).toHaveLength(2);
     expect(screen.getByText("ANTHROPIC_API_KEY")).toBeInTheDocument();
+    expect(screen.getByText("GEMINI_API_KEY")).toBeInTheDocument();
+    expect(screen.getByText("Claude by Anthropic")).toBeInTheDocument();
+    expect(screen.getByText("Gemini by Google")).toBeInTheDocument();
     expect(await screen.findByText("No agents yet")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add Research Agent" })).toBeEnabled();
 
@@ -207,11 +217,11 @@ describe("AgentsView", () => {
 });
 
 describe("AgentTestPanel", () => {
-  it("refuses to fake a run when Claude is not connected", () => {
+  it("refuses to fake a run when no provider is connected", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     renderInOrg(<AgentTestPanel agent={AGENT} provider={notConfigured} canRun />);
 
-    expect(screen.getByText("Connect Claude to run test runs")).toBeInTheDocument();
+    expect(screen.getByText("Connect an AI provider to run test runs")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /run test/i })).not.toBeInTheDocument();
     expect(fetchSpy).not.toHaveBeenCalled();
   });

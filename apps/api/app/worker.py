@@ -26,8 +26,8 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.ai.anthropic_provider import AnthropicProvider
 from app.ai.provider import ModelProvider
+from app.ai.router import build_model_provider
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, get_logger
 from app.db.session import create_engine, create_session_factory, system_session
@@ -186,7 +186,7 @@ class Worker:
             "worker.started",
             worker_id=self.worker_id,
             concurrency=self.concurrency,
-            claude_configured=self.provider.configured,
+            ai_configured=self.provider.configured,
         )
         last_reap = 0.0
         last_workflows = 0.0
@@ -233,11 +233,7 @@ class Worker:
 
 async def _main(settings: Settings) -> None:
     engine = create_engine(settings.database_url)
-    provider = AnthropicProvider.from_api_key(
-        settings.anthropic_api_key.get_secret_value() if settings.anthropic_api_key else None,
-        timeout_seconds=settings.ai_request_timeout_seconds,
-        base_url=settings.anthropic_base_url,
-    )
+    provider = build_model_provider(settings)
     worker = Worker(
         factory=create_session_factory(engine),
         provider=provider,

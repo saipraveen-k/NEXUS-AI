@@ -48,6 +48,7 @@ function catalog(configured: boolean): AiCatalog {
       detail: configured ? "Connected." : "Not connected.",
       checked_at: null,
     },
+    providers: [],
     models: [],
     tools: [],
     templates: [],
@@ -108,7 +109,7 @@ describe("TaskComposerForm", () => {
     mockApi({ "/ai/catalog": catalog(false), "/agents": [SUPERVISOR] });
     renderInOrg(<TaskComposerForm onSubmitted={vi.fn()} />);
 
-    expect(await screen.findByText(/Task execution needs Claude/)).toBeInTheDocument();
+    expect(await screen.findByText(/Task execution needs an AI provider/)).toBeInTheDocument();
     expect(screen.getByLabelText(/What would you like/)).toBeDisabled();
   });
 

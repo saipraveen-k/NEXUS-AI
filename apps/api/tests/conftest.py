@@ -59,6 +59,10 @@ def unit_settings(**overrides: object) -> Settings:
         "credentials_encryption_key": "dGVzdC1vbmx5LWNyZWRlbnRpYWxzLWtleS0zMmJ5dGU=",
         "allow_private_webhook_targets": False,
         "anthropic_api_key": None,
+        "gemini_api_key": None,
+        "smtp_host": None,
+        "smtp_security": "starttls",
+        "email_from": None,
     }
     values.update(overrides)
     return Settings.model_validate(values)

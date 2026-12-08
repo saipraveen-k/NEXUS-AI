@@ -157,11 +157,11 @@ describe("WorkflowsView", () => {
     expect(screen.getByRole("button", { name: /run/i })).toBeInTheDocument();
   });
 
-  it("says honestly when Claude is not configured and hides Run", async () => {
+  it("says honestly when no AI provider is configured and hides Run", async () => {
     mockApi({ configured: false });
     renderInSession(<WorkflowsView />);
 
-    expect(await screen.findByText(/Claude is not configured/)).toBeInTheDocument();
+    expect(await screen.findByText(/No AI provider is configured/)).toBeInTheDocument();
     expect(await screen.findByText("Pipeline review", { selector: "p" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^run$/i })).toBeNull();
   });

@@ -67,6 +67,18 @@ class AgentConfig(BaseModel):
             raise ValueError(
                 f"{model.display_name} allows at most {model.max_output_tokens} tokens."
             )
+        provider_only = [
+            name
+            for name in self.tools
+            if (tool := TOOLS.get(name)) is not None
+            and tool.kind == "server"
+            and model.provider != "anthropic"
+        ]
+        if provider_only:
+            raise ValueError(
+                f"{', '.join(provider_only)} run on Claude's servers and only work with Claude "
+                f"models. Remove them to use {model.display_name}."
+            )
         return self
 
 
@@ -206,7 +218,8 @@ class ProviderStatusOut(BaseModel):
 
 
 class AiCatalogOut(BaseModel):
-    provider: ProviderStatusOut
+    provider: ProviderStatusOut  # summary across providers
+    providers: list[ProviderStatusOut]  # one per supported provider
     models: list[ModelOut]
     tools: list[ToolOut]
     templates: list[AgentTemplateOut]

@@ -12,6 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.templates import AgentType, get_template
 from app.ai.catalog import get_model
 from app.ai.provider import GenerationResult
+from app.ai.router import fit_template_config
+from app.core.config import Settings
 from app.core.errors import ConflictError, NotFoundError
 from app.models.agent import Agent, AgentStatus, AgentVersion, UsageRecord
 from app.models.organization import Organization
@@ -161,10 +163,14 @@ async def create_from_template(
     agent_type: AgentType,
     name: str | None,
     ctx: "RequestContext",
+    settings: Settings | None = None,
 ) -> AgentDetail:
     template = get_template(agent_type)
     if template is None:
         raise NotFoundError("Template not found.")
+    model_id, effort, tools = template.model_id, template.effort, list(template.tools)
+    if settings is not None:
+        model_id, effort, tools = fit_template_config(model_id, effort, tools, settings)
     data = AgentCreate(
         name=name or template.name,
         description=template.description,
@@ -172,9 +178,9 @@ async def create_from_template(
         agent_type=template.type,
         config=AgentConfig(
             instructions=template.instructions,
-            model_id=template.model_id,
-            effort=template.effort,
-            tools=list(template.tools),
+            model_id=model_id,
+            effort=effort,
+            tools=tools,
         ),
     )
     return await create_agent(

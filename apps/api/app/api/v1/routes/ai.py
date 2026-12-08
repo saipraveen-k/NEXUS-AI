@@ -9,9 +9,9 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from app.agents.templates import TEMPLATES
-from app.ai.anthropic_provider import NOT_CONFIGURED_MESSAGE
 from app.ai.catalog import MODELS
-from app.ai.provider import ModelProvider
+from app.ai.provider import NO_PROVIDER_MESSAGE, ModelProvider, ProviderStatus
+from app.ai.router import ProviderRouter, summarize
 from app.api.deps import OrgContext, PrincipalDep, get_redis, require_role
 from app.api.v1.routes.agents import get_model_provider
 from app.core.logging import get_logger
@@ -29,39 +29,60 @@ from app.tools.builtin import TOOLS
 router = APIRouter(prefix="/ai", tags=["ai"])
 logger = get_logger("nexus.ai")
 
-STATUS_CACHE_KEY = "nexus:ai:provider-status:anthropic"
+STATUS_CACHE_KEY = "nexus:ai:provider-status:v2"
 STATUS_CACHE_SECONDS = 300
 
 ProviderDep = Annotated[ModelProvider, Depends(get_model_provider)]
 RedisDep = Annotated[Redis, Depends(get_redis)]
 
 
-async def _cached_status(redis: Redis) -> dict[str, object] | None:
+async def _cached_statuses(redis: Redis) -> dict[str, dict[str, object]]:
     try:
         raw = await redis.get(STATUS_CACHE_KEY)
     except RedisError:
-        return None
-    return json.loads(raw) if raw else None
+        return {}
+    return json.loads(raw) if raw else {}
 
 
-def _status_out(provider: ModelProvider, cached: dict[str, object] | None) -> ProviderStatusOut:
-    if not provider.configured:
-        return ProviderStatusOut(
-            provider=provider.provider_id,
-            configured=False,
-            reachable=None,
-            detail=NOT_CONFIGURED_MESSAGE,
-            checked_at=None,
-        )
-    if cached is None:
-        return ProviderStatusOut(
-            provider=provider.provider_id,
-            configured=True,
-            reachable=None,
-            detail="Configured. Connection not checked yet.",
-            checked_at=None,
-        )
-    return ProviderStatusOut.model_validate(cached)
+def _unchecked(provider: ModelProvider) -> list[ProviderStatus]:
+    if isinstance(provider, ProviderRouter):
+        return provider.statuses()
+    detail = (
+        "Configured. Connection not checked yet." if provider.configured else NO_PROVIDER_MESSAGE
+    )
+    return [ProviderStatus(provider.provider_id, provider.configured, None, detail)]
+
+
+def _to_out(status: ProviderStatus, checked_at: datetime | None) -> ProviderStatusOut:
+    return ProviderStatusOut(
+        provider=status.provider,
+        configured=status.configured,
+        reachable=status.reachable,
+        detail=status.detail,
+        checked_at=checked_at,
+    )
+
+
+def _statuses_out(
+    provider: ModelProvider, cached: dict[str, dict[str, object]]
+) -> list[ProviderStatusOut]:
+    out: list[ProviderStatusOut] = []
+    for status in _unchecked(provider):
+        hit = cached.get(status.provider)
+        # A cached check only counts while the provider is still configured.
+        if status.configured and hit is not None:
+            out.append(ProviderStatusOut.model_validate(hit))
+        else:
+            out.append(_to_out(status, None))
+    return out
+
+
+def _summary_out(statuses: list[ProviderStatusOut]) -> ProviderStatusOut:
+    summary = summarize(
+        [ProviderStatus(s.provider, s.configured, s.reachable, s.detail) for s in statuses]
+    )
+    checked = [s.checked_at for s in statuses if s.configured and s.checked_at is not None]
+    return _to_out(summary, max(checked) if checked else None)
 
 
 @router.get(
@@ -73,8 +94,10 @@ def _status_out(provider: ModelProvider, cached: dict[str, object] | None) -> Pr
 async def read_catalog(
     _principal: PrincipalDep, provider: ProviderDep, redis: RedisDep
 ) -> AiCatalogOut:
+    statuses = _statuses_out(provider, await _cached_statuses(redis))
     return AiCatalogOut(
-        provider=_status_out(provider, await _cached_status(redis)),
+        provider=_summary_out(statuses),
+        providers=statuses,
         models=[
             ModelOut(
                 id=m.id,
@@ -127,22 +150,21 @@ AdminDep = Annotated[OrgContext, Depends(require_role(MembershipRole.ADMIN))]
     "/provider/check",
     response_model=ProviderStatusOut,
     responses=error_responses(401, 403, 404),
-    summary="Verify the Claude connection now (no tokens are spent)",
+    summary="Verify every configured AI provider now (no tokens are spent)",
 )
 async def check_provider(
     _ctx: AdminDep, provider: ProviderDep, redis: RedisDep
 ) -> ProviderStatusOut:
-    status = await provider.check()
-    out = ProviderStatusOut(
-        provider=status.provider,
-        configured=status.configured,
-        reachable=status.reachable,
-        detail=status.detail,
-        checked_at=datetime.now(UTC) if status.configured else None,
-    )
-    if status.configured:
+    now = datetime.now(UTC)
+    if isinstance(provider, ProviderRouter):
+        checked = await provider.check_all()
+    else:
+        checked = [await provider.check()]
+    statuses = [_to_out(s, now if s.configured else None) for s in checked]
+    cache = {s.provider: s.model_dump(mode="json") for s in statuses if s.configured}
+    if cache:
         try:
-            await redis.set(STATUS_CACHE_KEY, out.model_dump_json(), ex=STATUS_CACHE_SECONDS)
+            await redis.set(STATUS_CACHE_KEY, json.dumps(cache), ex=STATUS_CACHE_SECONDS)
         except RedisError:
             logger.warning("ai.provider_status_cache_unavailable")
-    return out
+    return _summary_out(statuses)

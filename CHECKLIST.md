@@ -151,7 +151,16 @@ These need the operator's accounts, secrets or infrastructure, so they are not d
 - [ ] Turn on point-in-time recovery at the database provider
 - [ ] Run dependency audits and a security review of the deployed system
 
-## 6. Repository state
+## 6. Local environment (2026-12-08)
+
+- [x] PostgreSQL, Redis and Mailpit running (`pnpm infra:up`); API ready
+- [x] API, web app and worker running
+- [x] Email delivered over SMTP: a password-reset email arrived in Mailpit
+- [x] Signed in to the web app; Overview shows live data and healthy platform status
+- [ ] `ANTHROPIC_API_KEY` set (needed for agents, tasks, workflows and briefings)
+- [ ] OAuth apps for Google, Microsoft, Slack, HubSpot and QuickBooks
+
+## 7. Repository state
 
 - [ ] **Commit the work.** 120 changes are uncommitted (74 modified, 46 new files). Nothing was
       committed by Claude.

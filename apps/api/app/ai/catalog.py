@@ -9,10 +9,11 @@ return 400 for ``temperature`` and control reasoning depth through ``effort``).
 from dataclasses import dataclass
 from typing import Literal
 
-ProviderId = Literal["anthropic"]
+ProviderId = Literal["anthropic", "gemini"]
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
 ALL_EFFORTS: tuple[Effort, ...] = ("low", "medium", "high", "xhigh", "max")
+PROVIDER_LABELS: dict[str, str] = {"anthropic": "Claude (Anthropic)", "gemini": "Gemini (Google)"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,14 +90,88 @@ MODELS: tuple[ModelSpec, ...] = (
         input_usd_per_mtok=8.0,
         output_usd_per_mtok=40.0,
     ),
+    # Gemini models through Google's OpenAI-compatible endpoint. Costs are 0 because the
+    # free tier is what this integration targets; paid-tier prices are not tracked here.
+    ModelSpec(
+        id="gemini-4-hydrogen",
+        provider="gemini",
+        display_name="Gemini 4 Hydrogen",
+        description="Google's recommended model for new projects. Available on the free tier.",
+        context_window=1_000_000,
+        max_output_tokens=64_000,
+        efforts=("low", "medium", "high", "xhigh"),
+        default_effort="medium",
+        supports_temperature=True,
+        supports_refusal_fallback=False,
+        input_usd_per_mtok=0.0,
+        output_usd_per_mtok=0.0,
+    ),
+    ModelSpec(
+        id="gemini-3.6-flash",
+        provider="gemini",
+        display_name="Gemini 3.6 Flash",
+        description="Fast general-purpose Gemini model.",
+        context_window=1_000_000,
+        max_output_tokens=64_000,
+        efforts=("low", "medium", "high"),
+        default_effort="medium",
+        supports_temperature=True,
+        supports_refusal_fallback=False,
+        input_usd_per_mtok=0.0,
+        output_usd_per_mtok=0.0,
+    ),
+    ModelSpec(
+        id="gemini-3.5-flash-lite",
+        provider="gemini",
+        display_name="Gemini 3.5 Flash-Lite",
+        description="Lightest Gemini model, for simple high-volume tasks.",
+        context_window=1_000_000,
+        max_output_tokens=64_000,
+        efforts=("low", "medium", "high"),
+        default_effort="low",
+        supports_temperature=True,
+        supports_refusal_fallback=False,
+        input_usd_per_mtok=0.0,
+        output_usd_per_mtok=0.0,
+    ),
 )
 
 DEFAULT_MODEL_ID = "claude-opus-5-5"
+# The model used for built-in agents when their template's provider isn't connected.
+PROVIDER_DEFAULT_MODEL: dict[str, str] = {
+    "anthropic": DEFAULT_MODEL_ID,
+    "gemini": "gemini-4-hydrogen",
+}
 _BY_ID = {model.id: model for model in MODELS}
 
 
 def get_model(model_id: str) -> ModelSpec | None:
     return _BY_ID.get(model_id)
+
+
+def fit_to_providers(
+    model_id: str,
+    effort: Effort,
+    tools: list[str],
+    available: set[str],
+    *,
+    provider_only_tools: dict[str, str],
+) -> tuple[str, Effort, list[str]]:
+    """Pick a model a connected provider can run, for agents created from templates.
+
+    Keeps the template's model if its provider is connected (or if nothing is connected,
+    so the template stays as written). Otherwise switches to the first connected
+    provider's default model, keeps the effort if that model supports it, and drops tools
+    that only the original provider can run (``provider_only_tools`` maps tool → provider).
+    """
+    model = get_model(model_id)
+    if model is None or not available or model.provider in available:
+        return model_id, effort, tools
+    provider = next(p for p in PROVIDER_DEFAULT_MODEL if p in available)
+    replacement = _BY_ID[PROVIDER_DEFAULT_MODEL[provider]]
+    new_effort = effort if effort in replacement.efforts else replacement.default_effort
+    kept = [t for t in tools if provider_only_tools.get(t, provider) == provider]
+    return replacement.id, new_effort, kept
 
 
 def estimate_cost_usd(model: ModelSpec, *, input_tokens: int, output_tokens: int) -> float:

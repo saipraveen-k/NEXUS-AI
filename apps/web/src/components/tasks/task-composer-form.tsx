@@ -37,7 +37,8 @@ export function useTaskReadiness(): Readiness & { supervisorExists: boolean } {
     return {
       ready: false,
       supervisorExists,
-      reason: "Task execution needs Claude. Set ANTHROPIC_API_KEY on the API server.",
+      reason:
+        "Task execution needs an AI provider. Set GEMINI_API_KEY or ANTHROPIC_API_KEY on the API server.",
     };
   }
   if (active.length === 0) {

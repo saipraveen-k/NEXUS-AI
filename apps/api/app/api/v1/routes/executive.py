@@ -11,8 +11,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
-from app.ai.anthropic_provider import NOT_CONFIGURED_MESSAGE
-from app.ai.provider import ProviderNotConfiguredError
+from app.ai.provider import NO_PROVIDER_MESSAGE, ProviderNotConfiguredError
 from app.api.deps import (
     OrgContext,
     OrgContextDep,
@@ -67,7 +66,7 @@ async def create_report(
     ctx: RequestContextDep,
 ) -> ReportDetail:
     if not provider.configured:
-        raise ProviderNotConfiguredError(NOT_CONFIGURED_MESSAGE)
+        raise ProviderNotConfiguredError(NO_PROVIDER_MESSAGE)
     executive.resolve_period(body.start, body.end)  # reject a bad period before rate limiting
     await _enforce_task_rate(limiter, org, settings.tasks_per_hour)
     return await executive.create_report(session, org=org, data=body, ctx=ctx)

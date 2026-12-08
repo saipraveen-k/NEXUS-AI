@@ -13,10 +13,10 @@ from fastapi import APIRouter, Depends, Request, status
 from redis.exceptions import RedisError
 
 from app.agents import service as agent_service
-from app.ai.anthropic_provider import NOT_CONFIGURED_MESSAGE
 from app.ai.catalog import estimate_cost_usd, get_model
 from app.ai.prompts import build_system_prompt
 from app.ai.provider import (
+    NO_PROVIDER_MESSAGE,
     GenerationRequest,
     ModelProvider,
     ProviderError,
@@ -100,7 +100,11 @@ async def create_agent(
     summary="Add one of the built-in agents to this organization",
 )
 async def create_from_template(
-    body: AgentFromTemplate, ctx: AdminDep, session: OrgDbDep, request_ctx: RequestContextDep
+    body: AgentFromTemplate,
+    ctx: AdminDep,
+    session: OrgDbDep,
+    request_ctx: RequestContextDep,
+    settings: SettingsDep,
 ) -> AgentDetail:
     return await agent_service.create_from_template(
         session,
@@ -109,6 +113,7 @@ async def create_from_template(
         agent_type=body.agent_type,
         name=body.name,
         ctx=request_ctx,
+        settings=settings,
     )
 
 
@@ -205,7 +210,7 @@ async def create_version(
     "/{agent_id}/test",
     response_model=AgentTestResult,
     responses=error_responses(401, 403, 404, 429, 502, 503, 504),
-    summary="Run the agent's current version once against real Claude (no tools)",
+    summary="Run the agent's current version once against its real model (no tools)",
     description=(
         "Sends one message with the agent's instructions and model settings. Tools are not "
         "executed in test runs. Token usage is recorded and the run is audited."
@@ -228,7 +233,7 @@ async def test_agent(
         await plans.require_tokens(session, ctx.organization_id)
 
     if not provider.configured:
-        raise ProviderNotConfiguredError(NOT_CONFIGURED_MESSAGE)
+        raise ProviderNotConfiguredError(NO_PROVIDER_MESSAGE)
 
     try:
         limit = await limiter.hit(

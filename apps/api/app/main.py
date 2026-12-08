@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.ai.anthropic_provider import AnthropicProvider
+from app.ai.router import build_model_provider
 from app.api.v1.router import API_V1_PREFIX, api_router
 from app.core.config import Settings, get_settings
 from app.core.cookies import ACCESS_COOKIE, REFRESH_COOKIE
@@ -35,16 +35,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.redis = redis
     # Tests may inject a provider before startup; otherwise build it from settings.
     if not hasattr(app.state, "model_provider"):
-        app.state.model_provider = AnthropicProvider.from_api_key(
-            settings.anthropic_api_key.get_secret_value() if settings.anthropic_api_key else None,
-            timeout_seconds=settings.ai_request_timeout_seconds,
-            base_url=settings.anthropic_base_url,
-        )
+        app.state.model_provider = build_model_provider(settings)
     logger.info(
         "app.startup",
         environment=settings.environment,
         version=settings.version,
-        claude_configured=app.state.model_provider.configured,
+        ai_configured=app.state.model_provider.configured,
     )
     try:
         yield

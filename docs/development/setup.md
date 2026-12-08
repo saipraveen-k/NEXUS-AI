@@ -60,10 +60,15 @@ cd apps/api && uv sync && cd ../..
 ## 3. Start infrastructure
 
 ```bash
-pnpm infra:up          # docker compose up -d postgres redis
+pnpm infra:up          # docker compose up -d postgres redis mailpit
 docker compose ps      # both should report (healthy)
 pnpm db:migrate        # alembic upgrade head: all tables and RLS policies (0001–0020)
 ```
+
+**Local email.** `pnpm infra:up` also starts [Mailpit](https://mailpit.axllent.org/), which catches
+every email the app sends. Set `SMTP_HOST=127.0.0.1`, `SMTP_PORT=1025`, `SMTP_SECURITY=none` and
+`EMAIL_FROM` in `.env`, then read verification, reset and security emails at
+http://localhost:8025. Nothing reaches real inboxes.
 
 ## 4. Run the apps
 

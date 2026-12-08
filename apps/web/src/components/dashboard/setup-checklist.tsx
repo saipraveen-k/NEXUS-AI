@@ -65,13 +65,13 @@ export function SetupChecklist() {
       state: "done",
     },
     {
-      title: "Connect Claude",
+      title: "Connect an AI provider",
       description:
         claude === "done"
-          ? "Claude is configured on the server."
+          ? "An AI provider is configured on the server."
           : claude === "attention"
             ? (provider?.detail ?? "The connection check failed.")
-            : "Set ANTHROPIC_API_KEY on the API server.",
+            : "Set GEMINI_API_KEY (free tier) or ANTHROPIC_API_KEY on the API server.",
       state: claude,
     },
     {

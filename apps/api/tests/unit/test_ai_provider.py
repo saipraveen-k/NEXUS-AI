@@ -173,6 +173,24 @@ def test_errors_map_to_safe_messages(status: int, error_type: str, code: str) ->
     assert "secret upstream detail" not in info.value.message
 
 
+def test_exhausted_credits_say_so_instead_of_blaming_the_agent() -> None:
+    response = httpx2.Response(
+        400,
+        json={
+            "type": "error",
+            "error": {
+                "type": "invalid_request_error",
+                "message": "Your credit balance is too low to access the Anthropic API.",
+            },
+        },
+    )
+    with pytest.raises(ProviderError) as info:
+        _run(_provider(Recorder(response)).generate(_request()))
+    assert info.value.code == "provider_billing"
+    assert "credits" in info.value.message
+    assert "agent's configuration" not in info.value.message
+
+
 def test_rate_limit_maps_to_429_with_retry_after() -> None:
     client = DefaultAsyncHttpxClient(
         transport=httpx2.MockTransport(

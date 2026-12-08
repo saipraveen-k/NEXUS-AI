@@ -42,8 +42,8 @@ export function AgentTestPanel({
       <Card>
         <EmptyState
           icon={PlugZap}
-          title="Connect Claude to run test runs"
-          description="Set ANTHROPIC_API_KEY in the API server's environment and restart it. Until then, agents can be configured but not run, and no fake answers are produced."
+          title="Connect an AI provider to run test runs"
+          description="Set GEMINI_API_KEY (free tier available) or ANTHROPIC_API_KEY on the API server and restart it. Until then, agents can be configured but not run, and no fake answers are produced."
           className="min-h-64"
         />
       </Card>
@@ -69,8 +69,8 @@ export function AgentTestPanel({
         <CardHeader className="flex-col items-start gap-0.5">
           <CardTitle>Prompt</CardTitle>
           <CardDescription>
-            Runs version {agent.current_version} once against Claude. Tools are not executed in test
-            runs. Token usage is recorded and the run is audited.
+            Runs version {agent.current_version} once against its model. Tools are not executed in
+            test runs. Token usage is recorded and the run is audited.
           </CardDescription>
         </CardHeader>
         <CardContent>

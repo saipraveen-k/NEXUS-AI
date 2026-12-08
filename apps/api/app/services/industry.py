@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents import service as agent_service
 from app.agents.industry import PACKS, IndustryPack, get_pack
 from app.agents.templates import AgentTemplate, AgentType, get_template
+from app.ai.router import fit_template_config
 from app.core.config import Settings
 from app.core.errors import NotFoundError
 from app.models.agent import Agent
@@ -84,6 +85,9 @@ async def apply_pack(
     agent_ids = {t: existing_agents[n] for t, n in names.items() if n in existing_agents}
     for pack_agent in new_agents:
         template = _template(pack_agent.type)
+        model_id, effort, tools = fit_template_config(
+            template.model_id, template.effort, list(template.tools), settings
+        )
         detail = await agent_service.create_agent(
             session,
             organization_id=org.organization_id,
@@ -95,9 +99,9 @@ async def apply_pack(
                 agent_type=template.type,
                 config=AgentConfig(
                     instructions=f"{template.instructions}\n\nIndustry focus: {pack_agent.focus}",
-                    model_id=template.model_id,
-                    effort=template.effort,
-                    tools=list(template.tools),
+                    model_id=model_id,
+                    effort=effort,
+                    tools=tools,
                 ),
             ),
             ctx=ctx,

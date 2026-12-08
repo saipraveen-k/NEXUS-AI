@@ -23,7 +23,7 @@ import { AgentIcon } from "@/lib/agent-icons";
 import { apiRequest } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 
-import { ClaudeConnection } from "./claude-connection";
+import { AiConnection } from "./ai-connection";
 import { IndustryPacks } from "./industry-packs";
 
 export function modelName(models: ModelInfo[] | undefined, id: string): string {
@@ -39,7 +39,7 @@ export function AgentsView() {
   return (
     <div className="space-y-4">
       {catalog.data ? (
-        <ClaudeConnection status={catalog.data.provider} />
+        <AiConnection summary={catalog.data.provider} providers={catalog.data.providers} />
       ) : (
         <Skeleton className="h-20" />
       )}

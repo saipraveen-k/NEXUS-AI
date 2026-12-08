@@ -29,7 +29,7 @@ def test_default_model_is_in_catalog_and_temperature_unsupported() -> None:
     model = get_model(DEFAULT_MODEL_ID)
     assert model is not None
     assert model.default_effort == "medium"
-    assert all(not m.supports_temperature for m in MODELS)
+    assert all(not m.supports_temperature for m in MODELS if m.provider == "anthropic")
 
 
 def test_cost_estimate() -> None:

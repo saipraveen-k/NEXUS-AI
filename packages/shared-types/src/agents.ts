@@ -148,8 +148,23 @@ export const providerStatusSchema = z.object({
 });
 export type ProviderStatus = z.infer<typeof providerStatusSchema>;
 
+/** Display names for the AI providers the API supports. */
+export const AI_PROVIDER_LABELS: Record<string, string> = {
+  anthropic: "Claude by Anthropic",
+  gemini: "Gemini by Google",
+};
+
+/** The environment variable that connects each provider (set on the API server and worker). */
+export const AI_PROVIDER_KEYS: Record<string, string> = {
+  anthropic: "ANTHROPIC_API_KEY",
+  gemini: "GEMINI_API_KEY",
+};
+
 export const aiCatalogSchema = z.object({
+  /** Summary across providers: configured when at least one is. */
   provider: providerStatusSchema,
+  /** One entry per supported provider. */
+  providers: z.array(providerStatusSchema).default([]),
   models: z.array(modelInfoSchema),
   tools: z.array(toolInfoSchema),
   templates: z.array(agentTemplateSchema),
