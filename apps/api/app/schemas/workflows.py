@@ -23,7 +23,12 @@ MAX_INTERVAL_MINUTES = 7 * 24 * 60
 
 
 class StepCondition(BaseModel):
-    """Deterministic gate evaluated on the previous step's output (case-insensitive)."""
+    """Deterministic gate evaluated on the previous step's output.
+
+    The check is a case-insensitive substring match: ``HOT`` also matches
+    "not HOT" or "hotel". Instruct the previous step to answer with a fixed
+    token when a condition depends on it.
+    """
 
     model_config = ConfigDict(extra="forbid")
 

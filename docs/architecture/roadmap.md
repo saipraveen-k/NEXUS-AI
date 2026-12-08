@@ -31,6 +31,7 @@ Delivery is phase by phase and task by task. Module `phase` values in
 | Sales and Customer Intelligence pages                                                                                                                           | **Done**                                        |
 | Knowledge base: text uploads and pasted text, sections, keyword search with citations, agent search tool                                                        | **Done**                                        |
 | Semantic (vector) search with pgvector                                                                                                                          | Planned (needs an embeddings provider)          |
+| Research page with saved reports (research runs today as Research Agent tasks)                                                                                  | Planned                                         |
 | PDF (pypdf) and Word (.docx) text extraction; scans without a text layer are refused (no OCR)                                                                   | **Done**                                        |
 | Finance: append-only ledger with admin voids, CSV import with preview, per-currency summaries, monthly budgets, invoices with exact tax, read-only agent tools  | **Done**                                        |
 | Finance Intelligence page                                                                                                                                       | **Done**                                        |

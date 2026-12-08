@@ -42,12 +42,13 @@ class Recorder:
 
 
 @pytest.fixture
-def mock() -> Iterator[Callable[..., Recorder]]:
+def mock(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[..., Recorder]]:
     def install(*responses: httpx2.Response) -> Recorder:
         recorder = Recorder(*responses)
         gemini.set_transport(httpx2.MockTransport(recorder))
         return recorder
 
+    monkeypatch.setattr(gemini, "RETRY_DELAYS_SECONDS", (0.0, 0.0))
     yield install
     gemini.set_transport(None)
 
@@ -180,7 +181,7 @@ def test_tool_errors_and_missing_ids_are_handled(mock: Callable[..., Recorder]) 
         (403, "Permission denied", "provider_auth_failed"),
         (404, "models/gemini-4-hydrogen is not found", "provider_model_unavailable"),
         (400, "secret upstream detail", "provider_bad_request"),
-        (500, "secret upstream detail", "provider_error"),
+        (501, "secret upstream detail", "provider_error"),
     ],
 )
 def test_errors_map_to_safe_messages(
@@ -264,11 +265,11 @@ def test_templates_switch_to_a_connected_provider() -> None:
     tools = ["crm.search_contacts", "web.search", "web.fetch"]
     assert fit_to_providers(
         "claude-opus-5-5", "high", tools, {"gemini"}, provider_only_tools=server_only
-    ) == ("gemini-4-hydrogen", "high", ["crm.search_contacts"])
+    ) == ("gemini-3.6-flash", "high", ["crm.search_contacts"])
     # Max effort isn't available on Gemini, so the model's default is used.
     assert fit_to_providers(
         "claude-opus-5-5", "max", [], {"gemini"}, provider_only_tools=server_only
-    ) == ("gemini-4-hydrogen", "medium", [])
+    ) == ("gemini-3.6-flash", "medium", [])
     unchanged = ("claude-opus-5-5", "high", tools)
     for available in ({"anthropic", "gemini"}, set()):
         result = fit_to_providers(
@@ -290,3 +291,19 @@ def test_claude_only_tools_are_refused_for_gemini_agents() -> None:
     assert ok.model_id == MODEL
     with pytest.raises(ValidationError, match="does not support effort"):
         AgentConfig.model_validate({**config, "tools": [], "effort": "max"})
+
+
+def test_temporary_overload_is_retried(mock: Callable[..., Recorder]) -> None:
+    busy = {"error": {"code": 503, "message": "high demand"}}
+    recorder = mock(
+        httpx2.Response(503, json=busy),
+        _completion({"role": "assistant", "content": "Done."}),
+    )
+    assert _run(_provider().generate(_request())).text == "Done."
+    assert len(recorder.requests) == 2
+
+    recorder = mock(*(httpx2.Response(503, json=busy) for _ in range(3)))
+    with pytest.raises(ProviderError) as info:
+        _run(_provider().generate(_request()))
+    assert info.value.code == "provider_overloaded"
+    assert len(recorder.requests) == 3  # first try plus two retries, then give up

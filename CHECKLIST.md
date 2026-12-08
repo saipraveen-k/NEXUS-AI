@@ -1,14 +1,15 @@
 # NEXUS AI project checklist
 
 Last full check: **2026-12-05**, on Windows 11 with Docker Desktop (PostgreSQL 17 + pgvector,
-Redis 8). Every item marked done below was run or inspected on that date. Items left open are
+Redis 8, Mailpit). The automated checks in §1 were run again on **2026-12-08**, except the web
+production build and `pnpm install --frozen-lockfile` (last run 2026-12-05). Items left open are
 either planned work or steps only the operator can do.
 
 ```mermaid
 pie showData
     title Roadmap rows (docs/architecture/roadmap.md)
     "Done" : 39
-    "Planned" : 8
+    "Planned" : 9
 ```
 
 ## 1. Automated checks
@@ -16,10 +17,10 @@ pie showData
 | Check                                        | Command                                             | Result                      |
 | -------------------------------------------- | --------------------------------------------------- | --------------------------- |
 | API lint                                     | `ruff check app tests`                              | ✅ Passed                   |
-| API formatting                               | `ruff format --check app tests`                     | ✅ 189 files                |
-| API types (strict)                           | `mypy app tests`                                    | ✅ 189 files, no issues     |
-| API unit tests                               | `pytest tests/unit`                                 | ✅ 158 passed               |
-| API full suite (unit + integration, real DB) | `RUN_INTEGRATION_TESTS=1 pytest`                    | ✅ 326 passed in 2 min 35 s |
+| API formatting                               | `ruff format --check app tests`                     | ✅ 192 files                |
+| API types (strict)                           | `mypy app tests`                                    | ✅ 192 files, no issues     |
+| API unit tests                               | `pytest tests/unit`                                 | ✅ 173 passed               |
+| API full suite (unit + integration, real DB) | `RUN_INTEGRATION_TESTS=1 pytest`                    | ✅ 341 passed in 2 min 45 s |
 | Web types                                    | `tsc --noEmit`                                      | ✅ Passed                   |
 | Web lint                                     | `eslint src`                                        | ✅ Passed                   |
 | Web tests                                    | `vitest run`                                        | ✅ 152 passed (25 files)    |
@@ -28,8 +29,8 @@ pie showData
 | Repo-wide formatting (as CI runs it)         | `pnpm format:check`                                 | ✅ Passed                   |
 | Lockfiles match (as CI installs)             | `uv lock --check`, `pnpm install --frozen-lockfile` | ✅ Up to date               |
 | Database at latest migration                 | `alembic current` vs `alembic heads`                | ✅ 0020 = head              |
-| Mermaid diagrams render                      | Rendered with Mermaid 11 in a browser               | ✅ 31 of 31                 |
-| Restore drill                                | `scripts/backup-drill.sh` (2026-12-04)              | ✅ 4 of 4 checks, 38 tables |
+| Mermaid diagrams render                      | Rendered with Mermaid 11 in a browser               | ✅ 32 of 32                 |
+| Restore drill                                | `scripts/backup-drill.sh` (2026-12-08)              | ✅ 4 of 4 checks, 40 tables |
 
 Not run: dependency vulnerability audits (`pnpm audit`, `pip-audit`), load testing, and a
 penetration test.
@@ -39,7 +40,7 @@ penetration test.
 These are the non-negotiable rules from the project brief, with how each was verified.
 
 - [x] **No API keys or secrets in frontend code.** No secret names or values in `apps/web/src`
-      (only help text telling admins to set `ANTHROPIC_API_KEY` on the server); no
+      (only help text telling admins to set `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` on the server); no
       `NEXT_PUBLIC_` variables; no key-shaped strings in tracked files; only `.env.example` is
       tracked and `.env` is git-ignored.
 - [x] **Every business operation is organization-scoped.** 33 tables have `organization_id`; all
@@ -137,7 +138,8 @@ These need the operator's accounts, secrets or infrastructure, so they are not d
 
 - [ ] Set `ENVIRONMENT=production` and generate new `JWT_SECRET` and
       `CREDENTIALS_ENCRYPTION_KEY` (the development key is refused outside development)
-- [ ] Set `ANTHROPIC_API_KEY` on the API and worker
+- [ ] Set `GEMINI_API_KEY` (paid tier for real customer data) and/or `ANTHROPIC_API_KEY` on the API
+      and worker
 - [ ] Configure SMTP (`SMTP_*`, `EMAIL_FROM`) so verification and reset emails are delivered
 - [ ] Set `PUBLIC_WEB_URL`, `PUBLIC_API_URL` and `CORS_ALLOWED_ORIGINS` to the real domains, behind
       HTTPS
@@ -157,7 +159,19 @@ These need the operator's accounts, secrets or infrastructure, so they are not d
 - [x] API, web app and worker running
 - [x] Email delivered over SMTP: a password-reset email arrived in Mailpit
 - [x] Signed in to the web app; Overview shows live data and healthy platform status
-- [ ] `ANTHROPIC_API_KEY` set (needed for agents, tasks, workflows and briefings)
+- [x] Gemini provider added (free tier); unit-tested with recorded request/response shapes
+- [x] `GEMINI_API_KEY` set; both keys pass the connection check (the Claude account has no
+      credits, so Claude models fail at run time with a "credit balance" message)
+- [x] Research and Sales agents moved to `gemini-3.6-flash` (version 3). `gemini-4-hydrogen` is
+      listed for the key but returned "high demand" 503s on every try, so it isn't the default
+- [x] Real Sales Agent task on Gemini: 3 steps, called `crm.search_contacts`, answer matched the
+      database (2 contacts: one customer, one partner)
+- [x] Real "Hot lead follow-up" workflow run on Gemini: both steps succeeded and the Sales Agent's
+      email draft is waiting in Approvals (pending, payload hash stored)
+- [x] Research Agent template now has read-only business tools (knowledge base, CRM, finance,
+      marketing, executive overview) alongside Claude's web tools. On Gemini (version 4) a real
+      research task used 6 steps and cited each finding; income ($860.88) and the won deal
+      ($1,234.50) matched the database
 - [ ] OAuth apps for Google, Microsoft, Slack, HubSpot and QuickBooks
 
 ## 7. Repository state

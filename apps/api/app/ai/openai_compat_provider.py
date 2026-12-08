@@ -16,6 +16,7 @@ attaches thought signatures to them that later turns must return.
 Errors are mapped to safe messages; the provider's raw error text is logged, never returned.
 """
 
+import asyncio
 import json
 import uuid
 from typing import Any
@@ -36,6 +37,11 @@ from app.ai.provider import (
 )
 from app.core.errors import RateLimitedError
 from app.core.logging import get_logger
+
+# Waits before retrying a temporary overload (500/502/503/504). Free-tier traffic is
+# deprioritized when Google is busy, so short retries rescue most requests.
+RETRY_DELAYS_SECONDS: tuple[float, ...] = (1.0, 3.0)
+_RETRYABLE_STATUS = frozenset({500, 502, 503, 504})
 
 logger = get_logger("nexus.ai.gemini")
 
@@ -110,15 +116,27 @@ class GeminiProvider:
             body["temperature"] = request.temperature
 
         async with self._client() as client:
-            try:
-                response = await client.post("chat/completions", json=body)
-            except httpx2.TimeoutException as exc:
-                raise ProviderError(
-                    "Gemini did not respond in time.", code="provider_timeout"
-                ) from exc
-            except httpx2.TransportError as exc:
-                logger.error("ai.provider_unreachable", error_type=type(exc).__name__)
-                raise ProviderError("Could not reach Gemini.", code="provider_unreachable") from exc
+            for attempt, delay in enumerate((*RETRY_DELAYS_SECONDS, None)):
+                try:
+                    response = await client.post("chat/completions", json=body)
+                except httpx2.TimeoutException as exc:
+                    raise ProviderError(
+                        "Gemini did not respond in time.", code="provider_timeout"
+                    ) from exc
+                except httpx2.TransportError as exc:
+                    logger.error("ai.provider_unreachable", error_type=type(exc).__name__)
+                    raise ProviderError(
+                        "Could not reach Gemini.", code="provider_unreachable"
+                    ) from exc
+                if response.status_code not in _RETRYABLE_STATUS or delay is None:
+                    break
+                logger.warning(
+                    "ai.provider_retry",
+                    provider="gemini",
+                    status=response.status_code,
+                    attempt=attempt + 1,
+                )
+                await asyncio.sleep(delay)
         if response.status_code >= 400:
             raise _error_for(response, model.id)
         try:
@@ -184,6 +202,12 @@ def _error_for(response: httpx2.Response, model_id: str) -> Exception:
         return ProviderError(
             "Gemini rejected the request. Check the agent's model and tools.",
             code="provider_bad_request",
+        )
+    if status == 503:
+        return ProviderError(
+            f"{model_id} is overloaded at Google right now. Try again in a few minutes, or switch "
+            "the agent to another Gemini model.",
+            code="provider_overloaded",
         )
     return ProviderError(f"Gemini returned an error (HTTP {status}). Try again later.")
 

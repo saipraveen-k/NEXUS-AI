@@ -8,8 +8,17 @@ Two kinds of session exist, and the difference is a security boundary:
   is re-applied on *every* transaction begin, so it survives commits.
   All request handlers use these.
 * **System sessions** (``system_session``). They run as the connecting role and
-  bypass RLS. They are used only by authentication (sign-up, sign-in, token
-  refresh, session validation), where no tenant context exists yet.
+  bypass RLS. Use them only where no single tenant context exists yet:
+
+  - authentication (sign-up, sign-in, token refresh, session validation);
+  - invitation preview and accept, and the workflow-webhook token lookup;
+  - worker jobs that span organizations: claiming tasks, reaping expired
+    leases, starting due workflow schedules, polling inboxes and Slack, and
+    running scheduled imports;
+  - loading a task before the executor runs it as its creator;
+  - the operator CLI.
+
+  Agent work itself always runs in tenant sessions.
 """
 
 import uuid

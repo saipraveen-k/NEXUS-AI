@@ -38,8 +38,9 @@ export function UsageView() {
       <div className="flex items-center justify-between gap-3">
         <p className="flex items-center gap-1.5 text-xs text-fg-muted">
           <Info className="size-3.5" aria-hidden />
-          Token counts are recorded from Claude API responses. Cost is an estimate at list price;
-          plans and invoicing are not connected.
+          Token counts are recorded from model provider responses. Cost is an estimate at list
+          price; Gemini is counted at $0 (free tier), so a paid Gemini key isn&apos;t reflected.
+          Plans and invoicing are not connected.
         </p>
         <Select
           aria-label="Time range"

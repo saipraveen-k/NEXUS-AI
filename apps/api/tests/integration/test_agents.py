@@ -74,7 +74,17 @@ def test_add_template_creates_version_one_and_audits(org: dict[str, Any], db: An
     agent = created.json()
     assert agent["name"] == "Research Agent"
     assert agent["current_version"] == 1
-    assert agent["config"]["tools"] == ["web.fetch", "web.search"]
+    assert agent["config"]["tools"] == [
+        "crm.get_contact",
+        "crm.pipeline_summary",
+        "crm.search_contacts",
+        "executive.overview",
+        "finance.summary",
+        "knowledge.search",
+        "marketing.campaign_performance",
+        "web.fetch",
+        "web.search",
+    ]
     assert agent["config"]["effort"] == "high"
 
     duplicate = api.post("/api/v1/agents/from-template", json={"agent_type": "research"})

@@ -96,7 +96,7 @@ MODELS: tuple[ModelSpec, ...] = (
         id="gemini-4-hydrogen",
         provider="gemini",
         display_name="Gemini 4 Hydrogen",
-        description="Google's recommended model for new projects. Available on the free tier.",
+        description="Google's most capable Gemini model. Often busy on the free tier.",
         context_window=1_000_000,
         max_output_tokens=64_000,
         efforts=("low", "medium", "high", "xhigh"),
@@ -110,7 +110,7 @@ MODELS: tuple[ModelSpec, ...] = (
         id="gemini-3.6-flash",
         provider="gemini",
         display_name="Gemini 3.6 Flash",
-        description="Fast general-purpose Gemini model.",
+        description="Fast, reliable general-purpose model. The default for Gemini agents.",
         context_window=1_000_000,
         max_output_tokens=64_000,
         efforts=("low", "medium", "high"),
@@ -140,7 +140,7 @@ DEFAULT_MODEL_ID = "claude-opus-5-5"
 # The model used for built-in agents when their template's provider isn't connected.
 PROVIDER_DEFAULT_MODEL: dict[str, str] = {
     "anthropic": DEFAULT_MODEL_ID,
-    "gemini": "gemini-4-hydrogen",
+    "gemini": "gemini-3.6-flash",
 }
 _BY_ID = {model.id: model for model in MODELS}
 

@@ -47,7 +47,7 @@ sequenceDiagram
     participant A as API
     participant DB as PostgreSQL
     participant Wk as Worker
-    participant C as Claude
+    participant C as Model (Claude or Gemini)
 
     P->>A: POST /tasks (agent_id, input)
     A->>DB: Check role, rate limit, monthly token limit
@@ -58,7 +58,7 @@ sequenceDiagram
     end
     Wk->>DB: Load agent version, delegates, conversation history
     loop Until done or max_steps
-        Wk->>C: Messages API turn with allowed tools
+        Wk->>C: Model turn with allowed tools
         C-->>Wk: Text and tool calls
         Wk->>Wk: Policy decision for each tool call
         Wk->>DB: Record tool call, run events, token usage

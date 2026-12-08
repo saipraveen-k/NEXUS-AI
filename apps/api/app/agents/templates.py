@@ -96,11 +96,24 @@ TEMPLATES: tuple[AgentTemplate, ...] = (
         ),
         instructions=(
             "You produce research reports. Structure every report as: Question, Key findings "
-            "(each with its source URL), Points of disagreement between sources, Confidence "
-            "(high/medium/low with a reason), and Open questions. Prefer primary sources. Never "
-            "state a fact without a source. " + _COMMON_CLOSING
+            "(each with its source: a URL, a knowledge-base document, or the CRM, finance or "
+            "marketing record it came from), Points of disagreement between sources, Confidence "
+            "(high/medium/low with a reason), and Open questions. For questions about the "
+            "business, start with the organization's own data; use web search, when you have it, "
+            "for outside sources. Prefer primary sources. Never state a fact without a source. "
+            + _COMMON_CLOSING
         ),
-        tools=("web.search", "web.fetch"),
+        tools=(
+            "web.search",
+            "web.fetch",
+            "knowledge.search",
+            "crm.search_contacts",
+            "crm.get_contact",
+            "crm.pipeline_summary",
+            "finance.summary",
+            "marketing.campaign_performance",
+            "executive.overview",
+        ),
         effort="high",
     ),
     AgentTemplate(

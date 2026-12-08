@@ -346,6 +346,7 @@ export function WorkflowEditor({
                       <Field
                         id={`step-${index}-value`}
                         label="Text (not case-sensitive)"
+                        hint="Matched anywhere in the output, so “HOT” also matches “not HOT”. Ask the previous step to end with a fixed word such as QUALIFIED."
                         error={stepErrors?.condition?.value?.message}
                       >
                         <Input

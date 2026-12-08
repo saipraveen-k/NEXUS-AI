@@ -25,7 +25,7 @@ flowchart LR
         redis[("Redis 8<br/>rate limits, caches")]
     end
 
-    claude["Claude API<br/>(Anthropic)"]
+    claude["AI providers<br/>Claude (Anthropic), Gemini (Google)"]
     providers["Google, Microsoft 365, Slack,<br/>HubSpot, QuickBooks"]
     hooks["Customer webhook endpoints"]
     smtp["SMTP server"]
@@ -47,6 +47,14 @@ flowchart LR
 The browser only talks to the web app. The web app holds no secrets and forwards `/api/v1/*` to
 the API with an allowlist of headers. API keys, OAuth tokens and webhook secrets stay in the API
 and the database (encrypted).
+
+Model calls go through a provider router (`app/ai/router.py`). Each agent version names a model;
+the model's `provider` in the catalog (`app/ai/catalog.py`) decides whether Claude
+(`anthropic_provider.py`) or Gemini (`openai_compat_provider.py`, Google's OpenAI-compatible
+endpoint) answers. Both share one message format, so the runtime, tools, approvals and audit
+work the same either way. `web.search` and `web.fetch` run on Claude's servers, so agents on a
+Gemini model can't use them; built-in agents created while only Gemini is connected start on
+`gemini-3.6-flash` without those tools.
 
 ## Shape: a modular monolith plus workers
 
@@ -98,7 +106,7 @@ flowchart TB
 | Services         | `apps/api/app/services`     | Business logic for each module, audit entries, plan limits            |
 | Agent runtime    | `apps/api/app/runtime`      | Task execution, tool loop, delegation, workflows, inbound triggers    |
 | Tools            | `apps/api/app/tools`        | Tool specs with action levels, registry and the policy engine         |
-| Model access     | `apps/api/app/ai`           | Model catalog and the Claude provider                                 |
+| Model access     | `apps/api/app/ai`           | Model catalog and the provider router (Claude, Gemini)                |
 | Integrations     | `apps/api/app/integrations` | OAuth framework, provider catalog, signed outbound webhooks           |
 | Worker           | `apps/api/app/worker.py`    | Claims tasks, advances workflows, polls inboxes, runs scheduled syncs |
 | Database         | `apps/api/migrations`       | Alembic revisions 0001–0020, including every RLS policy               |
@@ -176,7 +184,7 @@ Roles, from most to least privileged: `owner`, `admin`, `member`, `viewer`.
 flowchart LR
     task["Task"] --> exec["Executor<br/>loads agent version,<br/>delegates, history"]
     exec --> engine["Engine loop<br/>model turn, tool calls"]
-    engine --> provider["Claude provider"]
+    engine --> provider["Provider router<br/>Claude or Gemini"]
     engine --> policy{"Policy engine"}
     policy -- "Level 0 read" --> run["Run the tool"]
     policy -- "Level 1 internal" --> l1{"Organization allows<br/>auto-run?"}
@@ -251,6 +259,8 @@ flowchart LR
   generic 500.
 - `X-Request-ID` is accepted when safe, otherwise generated, and is bound to every log line.
 - `/health` checks liveness; `/health/ready` checks PostgreSQL, the pgvector extension and Redis.
+- pgvector is installed for planned semantic search, but no table has a vector column yet.
+  Knowledge search today is PostgreSQL full-text search (`knowledge_chunks.search_vector`).
 
 ## Deployment
 

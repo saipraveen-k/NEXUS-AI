@@ -214,7 +214,7 @@ erDiagram
         uuid id PK
         text name
         enum status "active, paused"
-        enum trigger_type "manual, schedule, event"
+        enum trigger_type "manual, schedule, event, inbox, slack"
         timestamptz next_run_at
         jsonb trigger_config
         jsonb steps

@@ -88,7 +88,7 @@ export const NAVIGATION: NavGroup[] = [
           "Live execution progress and structured results",
           "Conversation history, follow-ups, cancellation and safe retry",
         ],
-        requires: ["Authentication", "Claude provider", "Supervisor and Research agents"],
+        requires: ["Authentication", "AI provider", "Supervisor and Research agents"],
         keywords: ["chat", "ask", "supervisor", "new task"],
       },
       {
@@ -298,15 +298,16 @@ export const NAVIGATION: NavGroup[] = [
         title: "Research",
         href: "/research",
         icon: Search,
-        description: "Structured research reports from approved sources, with references.",
+        description:
+          "Saved research reports from approved sources, with references. Until then, run research as a task with the Research Agent.",
         availability: "planned",
-        phase: 1,
+        phase: 3,
         capabilities: [
           "Research across approved sources",
           "Evidence comparison and summaries",
           "Source references recorded with every report",
         ],
-        requires: ["Claude provider", "Research Agent", "Tool framework"],
+        requires: ["AI provider", "Research Agent", "Tool framework"],
       },
     ],
   },
@@ -443,10 +444,10 @@ export const NAVIGATION: NavGroup[] = [
       },
       {
         id: "billing",
-        title: "Billing & Usage",
+        title: "Plan & Usage",
         href: "/settings/billing",
         icon: CreditCard,
-        description: "Model usage, token consumption and estimated cost.",
+        description: "Your plan and its limits, model usage, token consumption and estimated cost.",
         availability: "available",
         phase: 5,
         capabilities: [

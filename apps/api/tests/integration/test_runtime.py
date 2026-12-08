@@ -162,7 +162,7 @@ def test_tool_outside_allowlist_is_denied(
     org: dict[str, Any], api_settings: Settings, db: Any
 ) -> None:
     api = org["api"]
-    # Research Agent's allowlist is web.search/web.fetch only.
+    # Research Agent's allowlist has read-only research tools, not workspace.list_members.
     task = submit(api, "Who works here?", agent_id=org["research"]["id"])
     provider = ScriptedProvider(
         [call_tool("workspace__list_members", {}), answer("I can't see that.")]

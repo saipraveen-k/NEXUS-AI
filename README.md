@@ -9,7 +9,7 @@ sensitive action needs a human approval bound to the exact payload that was revi
 
 > **Status:** Phases 1–3 are done, Phase 4 integrations are done except WhatsApp and Xero, and
 > Phase 5 has plans, enforced two-factor, admin tools, industry packs and backups. Integrations
-> need your own OAuth apps, and agents need an Anthropic API key. See
+> need your own OAuth apps, and agents need a Gemini or Anthropic API key. See
 > [the roadmap](docs/architecture/roadmap.md) for what is done and what is planned.
 
 ```mermaid
@@ -19,21 +19,21 @@ flowchart LR
     api --> pg[("PostgreSQL<br/>row-level security")]
     api --> redis[("Redis")]
     worker["Worker"] --> pg
-    worker --> claude["Claude"]
+    worker --> ai["Gemini or Claude"]
     api --> gw{"Approval gateway"}
     gw -->|approved, payload hash matches| ext["Gmail, Outlook, Slack,<br/>calendars, webhooks"]
 ```
 
 ## What it does
 
-| Area           | Highlights                                                                                                            |
-| -------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Agents         | Versioned agents on Claude, a Supervisor that delegates, industry packs, live run timeline in the AI Command Center   |
-| Governance     | Tool action levels, approval gateway with payload hashes, full audit log with CSV export                              |
-| Workflows      | Multi-step agent procedures started by hand, on a schedule, by webhook, or by new email or Slack messages             |
-| Intelligence   | CRM with referrals, knowledge base with citations, finance ledger and invoices, marketing, operations, executive view |
-| Integrations   | Google Workspace, Microsoft 365, Slack, HubSpot and QuickBooks imports (on demand or scheduled), signed webhooks      |
-| Administration | Roles, invitations, two-factor (optionally required), signed-in devices, plans with usage limits, backups             |
+| Area           | Highlights                                                                                                                 |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Agents         | Versioned agents on Gemini or Claude, a Supervisor that delegates, industry packs, live run timeline in the Command Center |
+| Governance     | Tool action levels, approval gateway with payload hashes, full audit log with CSV export                                   |
+| Workflows      | Multi-step agent procedures started by hand, on a schedule, by webhook, or by new email or Slack messages                  |
+| Intelligence   | CRM with referrals, knowledge base with citations, finance ledger and invoices, marketing, operations, executive view      |
+| Integrations   | Google Workspace, Microsoft 365, Slack, HubSpot and QuickBooks imports (on demand or scheduled), signed webhooks           |
+| Administration | Roles, invitations, two-factor (optionally required), signed-in devices, plans with usage limits, backups                  |
 
 ## Repository layout
 
@@ -45,7 +45,7 @@ packages/
   shared-types/        Zod schemas for every API response, shared with the web app
   agent-contracts/     (placeholder)
 services/              (placeholders: the runtime and worker live in apps/api)
-infrastructure/        Docker and deployment notes
+infrastructure/        Hosting notes (Dockerfiles live in apps/api and apps/web)
 database/              Database conventions and migration list
 docs/                  Architecture, API, security, operations, development
 scripts/               verify, backup, restore and restore-drill scripts
@@ -60,10 +60,10 @@ Prerequisites: **Node.js ≥ 22**, **pnpm 12**, **Python 3.12** with
 cp .env.example .env              # local development defaults
 pnpm install                      # JS workspace
 (cd apps/api && uv sync)          # Python API
-pnpm infra:up                     # PostgreSQL (pgvector) and Redis
+pnpm infra:up                     # PostgreSQL, Redis and Mailpit (local email)
 pnpm db:migrate                   # all tables and row-level security policies
 pnpm dev                          # web on :3000, API on :8000
-pnpm worker                       # runs agent tasks and workflows (needs ANTHROPIC_API_KEY)
+pnpm worker                       # runs agent tasks and workflows (needs GEMINI_API_KEY or ANTHROPIC_API_KEY)
 ```
 
 Open http://localhost:3000, create an account, then create your organization. Full instructions:
@@ -80,7 +80,7 @@ Open http://localhost:3000, create an account, then create your organization. Fu
 | `pnpm test`                                       | Vitest (web, shared-types) and pytest unit tests (API)  |
 | `pnpm build`                                      | Production build of the web app                         |
 | `pnpm format`                                     | Prettier (TS, CSS, Markdown, YAML)                      |
-| `pnpm infra:up`                                   | Start PostgreSQL and Redis containers                   |
+| `pnpm infra:up`                                   | Start PostgreSQL, Redis and Mailpit containers          |
 | `pnpm db:migrate`                                 | Apply Alembic migrations                                |
 | `scripts/verify.sh`                               | Run every check, including live health against Docker   |
 | `scripts/backup.sh`, `scripts/backup-drill.sh`    | Back up the database; prove a backup restores correctly |

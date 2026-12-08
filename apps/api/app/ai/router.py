@@ -93,7 +93,7 @@ def summarize(statuses: list[ProviderStatus]) -> ProviderStatus:
         reachable = False
     else:
         reachable = None
-    detail = "; ".join(
+    detail = " ".join(
         f"{PROVIDER_LABELS.get(s.provider, s.provider)}: {s.detail}" for s in configured
     )
     return ProviderStatus(",".join(s.provider for s in configured), True, reachable, detail)
