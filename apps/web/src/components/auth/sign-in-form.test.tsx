@@ -83,4 +83,52 @@ describe("SignInForm", () => {
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
   });
+
+  it("asks for a two-factor code before finishing sign-in", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        Response.json({
+          mfa_required: true,
+          challenge_token: "challenge-1",
+          expires_in_seconds: 300,
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json(
+          { error: { code: "invalid_code", message: "That code is not valid.", request_id: "r" } },
+          { status: 400 },
+        ),
+      )
+      .mockResolvedValueOnce(Response.json({ user: { ...user, mfa_enabled: true } }));
+    render(<SignInForm />);
+
+    await userEvent.type(screen.getByLabelText("Email"), "ada@example.com");
+    await userEvent.type(screen.getByLabelText("Password"), "correct horse battery");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+    const code = await screen.findByLabelText("Code");
+    expect(replace).not.toHaveBeenCalled();
+    await userEvent.type(code, "12");
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(
+      await screen.findByText("Enter the 6-digit code from your app or a recovery code."),
+    ).toBeInTheDocument();
+
+    await userEvent.clear(code);
+    await userEvent.type(code, "000000");
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That code is not valid.");
+
+    await userEvent.clear(code);
+    await userEvent.type(code, "123456");
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    const last = fetchSpy.mock.calls.at(-1);
+    expect(String(last?.[0])).toContain("/auth/login/mfa");
+    expect(JSON.parse(String(last?.[1]?.body))).toEqual({
+      challenge_token: "challenge-1",
+      code: "123456",
+    });
+  });
 });

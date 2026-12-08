@@ -14,6 +14,7 @@ from typing import Annotated
 
 from fastapi import Depends, Header, Request
 from redis.asyncio import Redis
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings, get_settings
@@ -22,11 +23,15 @@ from app.core.errors import ForbiddenError, NotFoundError, UnauthorizedError
 from app.core.rate_limit import RateLimiter
 from app.core.security import InvalidTokenError, decode_access_token
 from app.db.session import system_session, tenant_session
-from app.models.organization import MembershipRole
+from app.models.organization import MembershipRole, Organization
 from app.services import auth as auth_service
 from app.services.memberships import find_membership_role
 
 ORG_HEADER = "X-Organization-ID"
+
+
+class TwoFactorRequiredError(ForbiddenError):
+    code = "two_factor_required"
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,6 +47,7 @@ class Principal:
     session_id: uuid.UUID
     email: str
     email_verified: bool = False
+    mfa_enabled: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,6 +125,7 @@ async def get_principal(request: Request, settings: SettingsDep, factory: Factor
         session_id=claims.session_id,
         email=user.email,
         email_verified=user.email_verified_at is not None,
+        mfa_enabled=user.mfa_enabled_at is not None,
     )
 
 
@@ -130,9 +137,21 @@ async def resolve_org_context(
 ) -> OrgContext:
     async with tenant_session(factory, user_id=principal.user_id) as session:
         role = await find_membership_role(session, organization_id, principal.user_id)
+        settings = (
+            await session.scalar(
+                select(Organization.settings).where(Organization.id == organization_id)
+            )
+            if role is not None
+            else None
+        )
     if role is None:
         # 404, not 403: do not reveal whether another tenant's organization exists.
         raise NotFoundError("Organization not found.")
+    if (settings or {}).get("require_two_factor") and not principal.mfa_enabled:
+        raise TwoFactorRequiredError(
+            "This organization requires two-factor sign-in. Turn it on in Preferences, "
+            "then try again."
+        )
     return OrgContext(principal=principal, organization_id=organization_id, role=role)
 
 

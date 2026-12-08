@@ -11,7 +11,7 @@ from app.api.deps import (
     UserDbDep,
     resolve_org_context,
 )
-from app.core.errors import ForbiddenError
+from app.core.errors import ConflictError, ForbiddenError
 from app.db.session import tenant_session
 from app.models.organization import MembershipRole
 from app.schemas.errors import error_responses
@@ -24,7 +24,8 @@ from app.schemas.organizations import (
     OrganizationUpdate,
     OrganizationWithRole,
 )
-from app.services import audit
+from app.schemas.plans import PlanUsageOut
+from app.services import audit, plans
 from app.services import organizations as org_service
 
 router = APIRouter(prefix="/organizations", tags=["organizations"])
@@ -120,8 +121,8 @@ async def list_members(org: PathOrgDep, factory: FactoryDep) -> list[MemberOut]:
 @router.patch(
     "/{organization_id}/settings",
     response_model=OrganizationWithRole,
-    responses=error_responses(401, 403, 404),
-    summary="Change the organization's agent action policy (admin or owner)",
+    responses=error_responses(401, 403, 404, 409),
+    summary="Change the organization's policy: agent actions, approvals, two-factor (admin+)",
 )
 async def update_settings(
     body: OrganizationPolicyUpdate, org: PathOrgDep, factory: FactoryDep, ctx: RequestContextDep
@@ -134,6 +135,11 @@ async def update_settings(
         entity = await org_service.get_organization(session, org.organization_id)
         current = OrganizationPolicy.model_validate(entity.settings or {})
         updated = current.model_copy(update=body.model_dump(exclude_none=True))
+        turning_on = updated.require_two_factor and not current.require_two_factor
+        if turning_on and not org.principal.mfa_enabled:
+            raise ConflictError(
+                "Turn on two-factor sign-in for your own account first, so you aren't locked out."
+            )
         if updated != current:
             entity.settings = updated.model_dump()
             audit.record(
@@ -150,3 +156,16 @@ async def update_settings(
     return OrganizationWithRole(
         **OrganizationOut.model_validate(entity).model_dump(), role=org.role
     )
+
+
+@router.get(
+    "/{organization_id}/usage",
+    response_model=PlanUsageOut,
+    responses=_NOT_FOUND,
+    summary="The organization's plan, its limits and current usage (counted from records)",
+)
+async def read_usage(org: PathOrgDep, factory: FactoryDep) -> PlanUsageOut:
+    async with tenant_session(
+        factory, user_id=org.principal.user_id, organization_id=org.organization_id
+    ) as session:
+        return await plans.usage(session, org.organization_id)

@@ -1,8 +1,8 @@
-# Agent runtime (planned)
+# Agent runtime (placeholder)
 
-LangGraph-based orchestration for NEXUS AI agents: Supervisor planning, delegation, tool
-execution through the allowlist and approval gateway, and the model provider abstraction
-(Anthropic Claude by default).
+The agent runtime is implemented inside the API, in
+[`apps/api/app/runtime`](../../apps/api/app/runtime), so it shares models, tool policies, row-level
+security and tests with the API. It runs in the worker (`pnpm worker`).
 
-Delivered in Phase 1 (Claude provider, Supervisor, Research Agent, tool framework). Nothing in
-this directory runs yet. See `docs/architecture/roadmap.md`.
+This directory stays empty until the runtime needs to be split out. See the
+[architecture overview](../../docs/architecture/overview.md#ai-layer).

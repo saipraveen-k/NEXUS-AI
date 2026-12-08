@@ -165,6 +165,7 @@ function mockApi(overrides: Record<string, unknown | Handler> = {}) {
       ],
     },
     "/finance/invoices": [INVOICE],
+    "/finance/exchange-rates": [],
     "/crm/contacts": {
       items: [
         {
@@ -387,5 +388,126 @@ describe("FinanceView", () => {
       within(dialog).getByText(/adds an income transaction for exactly this amount/i),
     ).toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: /delete draft/i })).not.toBeInTheDocument();
+  });
+});
+
+describe("Exchange rates", () => {
+  const CONVERTED = {
+    currency: "USD",
+    complete: true,
+    income_minor: 25_060,
+    expense_minor: 91_284,
+    net_minor: -66_224,
+    rates: [
+      {
+        from_currency: "JPY",
+        to_currency: "USD",
+        rate: "0.0066",
+        inverted: false,
+        effective_on: "2026-12-01",
+        source: "Bank statement",
+      },
+    ],
+    missing: [],
+  };
+
+  it("shows totals in one currency with the recorded rates used", async () => {
+    mockApi({
+      "/finance/summary": (url: URL) =>
+        url.searchParams.get("report_currency") === "USD"
+          ? { ...SUMMARY, converted: CONVERTED }
+          : SUMMARY,
+    });
+    const user = userEvent.setup();
+    renderInSession(<FinanceView />);
+
+    await user.selectOptions(await screen.findByLabelText("Show totals in"), "USD");
+
+    expect(await screen.findByText("Net in USD")).toBeInTheDocument();
+    expect(screen.getByText(/1 JPY = 0.0066 USD/)).toBeInTheDocument();
+  });
+
+  it("refuses to show a partial total when a rate is missing", async () => {
+    mockApi({
+      "/finance/summary": (url: URL) =>
+        url.searchParams.get("report_currency")
+          ? {
+              ...SUMMARY,
+              converted: {
+                ...CONVERTED,
+                complete: false,
+                income_minor: null,
+                expense_minor: null,
+                net_minor: null,
+                rates: [],
+                missing: ["JPY"],
+              },
+            }
+          : SUMMARY,
+    });
+    const user = userEvent.setup();
+    renderInSession(<FinanceView />);
+
+    await user.selectOptions(await screen.findByLabelText("Show totals in"), "USD");
+
+    expect(await screen.findByText(/no exchange rate is recorded for JPY/)).toBeInTheDocument();
+    expect(screen.queryByText("Net in USD")).not.toBeInTheDocument();
+  });
+
+  it("lets admins record a rate", async () => {
+    let posted: unknown = null;
+    mockApi({
+      "/finance/exchange-rates": (_url: URL, init?: RequestInit) => {
+        if (init?.method === "POST") {
+          posted = JSON.parse(String(init.body));
+          return Response.json(
+            {
+              id: "66666666-6666-4666-8666-666666666666",
+              base_currency: "EUR",
+              quote_currency: "USD",
+              rate: "1.0825",
+              effective_on: "2026-12-01",
+              source: "ECB reference",
+              created_by: PERSON,
+              created_at: T,
+            },
+            { status: 201 },
+          );
+        }
+        return [];
+      },
+    });
+    const user = userEvent.setup();
+    renderInSession(<FinanceView />);
+
+    expect(await screen.findByText("No rates recorded yet.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Record rate" }));
+    expect(screen.getAllByText("Use a 3-letter code such as USD.").length).toBeGreaterThan(0);
+    expect(screen.getByText("Say where the rate comes from.")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("1 of"), "eur");
+    await user.type(screen.getByLabelText("In"), "USD");
+    await user.type(screen.getByLabelText("Rate"), "1.0825");
+    await user.clear(screen.getByLabelText("From"));
+    await user.type(screen.getByLabelText("From"), "2026-12-01");
+    await user.type(screen.getByLabelText("Source"), "ECB reference");
+    await user.click(screen.getByRole("button", { name: "Record rate" }));
+
+    await vi.waitFor(() =>
+      expect(posted).toEqual({
+        base_currency: "EUR",
+        quote_currency: "USD",
+        rate: "1.0825",
+        effective_on: "2026-12-01",
+        source: "ECB reference",
+      }),
+    );
+  });
+
+  it("hides the form from members", async () => {
+    mockApi();
+    renderInSession(<FinanceView />, "member");
+    expect(await screen.findByText("Admins and owners record exchange rates.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Record rate" })).not.toBeInTheDocument();
   });
 });

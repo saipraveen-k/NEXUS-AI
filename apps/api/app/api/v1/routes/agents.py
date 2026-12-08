@@ -51,6 +51,8 @@ from app.schemas.agents import (
     UsageOut,
 )
 from app.schemas.errors import error_responses
+from app.schemas.industry import IndustryPackOut, PackApplied
+from app.services import industry, plans
 
 router = APIRouter(prefix="/agents", tags=["agents"])
 
@@ -108,6 +110,37 @@ async def create_from_template(
         name=body.name,
         ctx=request_ctx,
     )
+
+
+@router.get(
+    "/industry-packs",
+    response_model=list[IndustryPackOut],
+    responses=error_responses(401, 404),
+    summary="Starter sets of agents and workflows for common types of business",
+)
+async def list_industry_packs(_ctx: OrgContextDep) -> list[IndustryPackOut]:
+    return industry.list_packs()
+
+
+@router.post(
+    "/industry-packs/{key}/apply",
+    response_model=PackApplied,
+    responses=error_responses(401, 403, 404, 409),
+    summary="Add a pack's agents and manual workflows to this organization (admins)",
+    description=(
+        "Agents that already exist by name are reused; workflows whose name is taken are "
+        "skipped. Workflows start with a manual trigger, so nothing runs until someone starts "
+        "it or an admin changes the trigger. Plan limits are checked for the whole pack first."
+    ),
+)
+async def apply_industry_pack(
+    key: str,
+    ctx: AdminDep,
+    session: OrgDbDep,
+    settings: SettingsDep,
+    request_ctx: RequestContextDep,
+) -> PackApplied:
+    return await industry.apply_pack(session, org=ctx, key=key, settings=settings, ctx=request_ctx)
 
 
 @router.get("/{agent_id}", response_model=AgentDetail, responses=error_responses(401, 404))
@@ -192,6 +225,7 @@ async def test_agent(
         factory, user_id=ctx.principal.user_id, organization_id=ctx.organization_id
     ) as session:
         runnable = await agent_service.load_runnable(session, agent_id)
+        await plans.require_tokens(session, ctx.organization_id)
 
     if not provider.configured:
         raise ProviderNotConfiguredError(NOT_CONFIGURED_MESSAGE)

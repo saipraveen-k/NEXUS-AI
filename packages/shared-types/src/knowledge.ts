@@ -5,7 +5,17 @@ import { z } from "zod";
 const isoDateTime = z.iso.datetime({ offset: true });
 
 export const KNOWLEDGE_MAX_BYTES = 2 * 1024 * 1024;
-export const KNOWLEDGE_EXTENSIONS = [".txt", ".md", ".markdown", ".csv", ".json", ".html", ".htm"];
+export const KNOWLEDGE_EXTENSIONS = [
+  ".pdf",
+  ".docx",
+  ".txt",
+  ".md",
+  ".markdown",
+  ".csv",
+  ".json",
+  ".html",
+  ".htm",
+];
 export const HIGHLIGHT_START = "[[[";
 export const HIGHLIGHT_STOP = "]]]";
 

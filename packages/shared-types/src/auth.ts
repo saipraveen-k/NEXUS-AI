@@ -27,6 +27,7 @@ export const organizationSummarySchema = z.object({
   id: z.uuid(),
   name: z.string(),
   slug: z.string(),
+  require_two_factor: z.boolean().default(false),
 });
 export type OrganizationSummary = z.infer<typeof organizationSummarySchema>;
 
@@ -148,4 +149,47 @@ export function emailDeliveryNote(mode: AuthOptions["email_delivery"]): string |
     return "Email delivery isn't configured on this server, so no email can be sent. Ask your administrator.";
   }
   return null;
+}
+
+/** A signed-in device of the caller's (mirrors SessionOut). */
+export const authSessionSchema = z.object({
+  id: z.uuid(),
+  created_at: z.iso.datetime({ offset: true }),
+  last_used_at: z.iso.datetime({ offset: true }).nullable(),
+  expires_at: z.iso.datetime({ offset: true }),
+  ip_address: z.string().nullable(),
+  user_agent: z.string().nullable(),
+  current: z.boolean(),
+});
+export type AuthSession = z.infer<typeof authSessionSchema>;
+
+export const sessionsRevokedSchema = z.object({ sessions_signed_out: z.number().int() });
+
+/** A short, human name for a browser from its user-agent string (best effort). */
+export function describeUserAgent(userAgent: string | null): string {
+  if (!userAgent) return "Unknown device";
+  const browser = /Edg\//.test(userAgent)
+    ? "Edge"
+    : /OPR\//.test(userAgent)
+      ? "Opera"
+      : /Firefox\//.test(userAgent)
+        ? "Firefox"
+        : /Chrome\//.test(userAgent)
+          ? "Chrome"
+          : /Safari\//.test(userAgent)
+            ? "Safari"
+            : null;
+  const os = /Windows/.test(userAgent)
+    ? "Windows"
+    : /iPhone|iPad/.test(userAgent)
+      ? "iOS"
+      : /Android/.test(userAgent)
+        ? "Android"
+        : /Mac OS X|Macintosh/.test(userAgent)
+          ? "macOS"
+          : /Linux/.test(userAgent)
+            ? "Linux"
+            : null;
+  if (browser && os) return `${browser} on ${os}`;
+  return browser ?? os ?? userAgent.slice(0, 60);
 }

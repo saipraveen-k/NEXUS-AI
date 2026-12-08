@@ -23,6 +23,7 @@ from app.runtime.engine import (
 )
 from app.runtime.recorder import Recorder
 from app.schemas.organizations import OrganizationPolicy
+from app.services import plans
 from app.tools.policy import OrganizationActionPolicy
 from app.tools.registry import ToolRegistry
 
@@ -117,6 +118,19 @@ async def execute_task(
             recorder,
             TaskStatus.FAILED,
             error=("agent_unavailable", "The selected agent is missing or disabled."),
+        )
+    # Queued work (including scheduled and triggered workflow steps) also stops at the limit.
+    async with recorder.session() as session:
+        try:
+            await plans.require_tokens(session, task.organization_id)
+        except plans.PlanLimitError as exc:
+            limit_error: plans.PlanLimitError | None = exc
+        else:
+            limit_error = None
+    if limit_error is not None:
+        await recorder.event("task.failed", limit_error.message, data={"code": limit_error.code})
+        return await _finalize(
+            recorder, TaskStatus.FAILED, error=(limit_error.code, limit_error.message)
         )
 
     async def is_cancelled() -> bool:

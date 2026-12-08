@@ -22,6 +22,7 @@ from app.core.errors import (
     AppError,
     ConflictError,
     ForbiddenError,
+    NotFoundError,
     RateLimitedError,
     ServiceUnavailableError,
     UnauthorizedError,
@@ -41,6 +42,7 @@ from app.core.security import (
 from app.db.session import system_session
 from app.models.auth_session import AuthSession, RefreshToken, UserMfa, UserToken
 from app.models.user import User
+from app.schemas.auth import SessionOut
 from app.services import audit
 
 if TYPE_CHECKING:
@@ -591,6 +593,82 @@ class AuthService:
             if user_id is not None:
                 audit.record(session, action="auth.logout", ctx=ctx, actor_user_id=user_id)
             await session.commit()
+
+    # -- signed-in devices ---------------------------------------------------
+
+    async def list_sessions(
+        self, *, user_id: uuid.UUID, current_session_id: uuid.UUID
+    ) -> list[SessionOut]:
+        """The caller's own active sessions, most recently used first."""
+        now = datetime.now(UTC)
+        async with system_session(self._factory) as session:
+            rows = (
+                await session.scalars(
+                    select(AuthSession)
+                    .where(
+                        AuthSession.user_id == user_id,
+                        AuthSession.revoked_at.is_(None),
+                        AuthSession.expires_at > now,
+                    )
+                    .order_by(AuthSession.last_used_at.desc().nulls_last())
+                )
+            ).all()
+        return [
+            SessionOut(
+                id=row.id,
+                created_at=row.created_at,
+                last_used_at=row.last_used_at,
+                expires_at=row.expires_at,
+                ip_address=row.ip_address,
+                user_agent=row.user_agent,
+                current=row.id == current_session_id,
+            )
+            for row in rows
+        ]
+
+    async def revoke_session(
+        self, *, user_id: uuid.UUID, session_id: uuid.UUID, ctx: "RequestContext"
+    ) -> None:
+        """Sign out one of the caller's own devices (404 for anyone else's)."""
+        async with system_session(self._factory) as session:
+            result = await session.execute(
+                update(AuthSession)
+                .where(
+                    AuthSession.id == session_id,
+                    AuthSession.user_id == user_id,
+                    AuthSession.revoked_at.is_(None),
+                )
+                .values(revoked_at=datetime.now(UTC), revoked_reason="revoked_by_user")
+                .returning(AuthSession.id)
+            )
+            if result.scalar_one_or_none() is None:
+                raise NotFoundError("That session doesn't exist or has already ended.")
+            audit.record(
+                session,
+                action="auth.session_revoked",
+                ctx=ctx,
+                actor_user_id=user_id,
+                resource_type="auth_session",
+                resource_id=session_id,
+            )
+            await session.commit()
+
+    async def revoke_other_sessions(
+        self, *, user_id: uuid.UUID, keep: uuid.UUID, ctx: "RequestContext"
+    ) -> int:
+        async with system_session(self._factory) as session:
+            count = await self._revoke_sessions(
+                session, user_id, keep=keep, reason="revoked_by_user"
+            )
+            audit.record(
+                session,
+                action="auth.other_sessions_revoked",
+                ctx=ctx,
+                actor_user_id=user_id,
+                details={"sessions_signed_out": count},
+            )
+            await session.commit()
+        return count
 
     # -- internals -----------------------------------------------------------
 

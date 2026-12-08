@@ -6,15 +6,15 @@ import {
   auditLogPageSchema,
   roleAtLeast,
 } from "@nexus/shared-types";
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { Loader2, ScrollText, ShieldAlert, TriangleAlert } from "lucide-react";
+import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
+import { Download, Loader2, ScrollText, ShieldAlert, TriangleAlert } from "lucide-react";
 
 import { useSession } from "@/components/providers/session-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { apiRequest } from "@/lib/api/client";
+import { ApiError, apiRequest } from "@/lib/api/client";
 import { formatDateTime, formatRelative } from "@/lib/format";
 
 const PAGE_SIZE = 25;
@@ -36,10 +36,39 @@ export function describeAuditEntry(entry: AuditLogEntry): string {
   }
 }
 
+/** Download the full audit trail as CSV (the API records the export itself). */
+async function downloadAuditCsv(organizationId: string): Promise<{ truncated: boolean }> {
+  const response = await fetch("/api/v1/audit-logs/export", {
+    headers: { "X-Organization-ID": organizationId, Accept: "text/csv" },
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as {
+      error?: { message?: string };
+    } | null;
+    throw new ApiError(
+      body?.error?.message ?? "The export failed. Try again.",
+      response.status,
+      "export_failed",
+      response.headers.get("x-request-id"),
+    );
+  }
+  const disposition = response.headers.get("content-disposition") ?? "";
+  const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? "audit-log.csv";
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+  return { truncated: response.headers.get("x-export-truncated") === "true" };
+}
+
 export function AuditLogView() {
   const { organization } = useSession();
   const isAdmin = roleAtLeast(organization.role, "admin");
 
+  const exportCsv = useMutation({ mutationFn: () => downloadAuditCsv(organization.id) });
   const query = useInfiniteQuery({
     queryKey: ["organizations", organization.id, "audit-logs"],
     enabled: isAdmin,
@@ -73,11 +102,32 @@ export function AuditLogView() {
 
   return (
     <Card>
-      <CardHeader className="flex-col items-start gap-0.5">
-        <CardTitle>Activity</CardTitle>
-        <CardDescription>
-          Append-only. Entries cannot be edited or deleted, even by owners.
-        </CardDescription>
+      <CardHeader className="flex-wrap items-start justify-between gap-3">
+        <div className="space-y-0.5">
+          <CardTitle>Activity</CardTitle>
+          <CardDescription>
+            Append-only. Entries cannot be edited or deleted, even by owners.
+          </CardDescription>
+          {exportCsv.isError ? (
+            <p role="alert" className="text-xs text-danger">
+              {exportCsv.error.message}
+            </p>
+          ) : exportCsv.data?.truncated ? (
+            <p role="status" className="text-xs text-warning">
+              The file holds the oldest 50,000 entries. Narrow the time range through the API for
+              the rest.
+            </p>
+          ) : null}
+        </div>
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={exportCsv.isPending}
+          onClick={() => exportCsv.mutate()}
+        >
+          {exportCsv.isPending ? <Loader2 className="animate-spin" /> : <Download />}
+          Export CSV
+        </Button>
       </CardHeader>
 
       {query.isPending ? (

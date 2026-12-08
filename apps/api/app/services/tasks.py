@@ -26,7 +26,7 @@ from app.schemas.tasks import (
     TaskStats,
     ToolCallOut,
 )
-from app.services import audit
+from app.services import audit, plans
 from app.services.audit_logs import decode_cursor, encode_cursor
 
 if TYPE_CHECKING:
@@ -138,6 +138,7 @@ async def create_task(
         conversation_id = previous.conversation_id
         agent_id = agent_id or previous.agent_id
     agent = await _resolve_agent(session, agent_id)
+    await plans.require_tokens(session, org.organization_id)
 
     task = Task(
         id=task_id,

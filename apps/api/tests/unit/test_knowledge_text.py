@@ -14,7 +14,9 @@ from app.services.knowledge import (
 def test_detect_type() -> None:
     assert detect_type("Notes.MD") == "text/markdown"
     assert detect_type("a/b/data.csv") == "text/csv"
-    for name in ("report.pdf", "letter.docx", "noextension"):
+    assert detect_type("Letter.DOCX").endswith("wordprocessingml.document")
+    assert detect_type("report.PDF") == "application/pdf"
+    for name in ("deck.pptx", "letter.doc", "noextension"):
         with pytest.raises(UnsupportedDocumentError):
             detect_type(name)
 

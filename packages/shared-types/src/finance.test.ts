@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { formatRateBps, invoiceSchema, invoiceTotals, parseRatePercent } from "./finance";
+import {
+  exchangeRateFormSchema,
+  formatRateBps,
+  invoiceSchema,
+  invoiceTotals,
+  parseRatePercent,
+} from "./finance";
 
 describe("invoice totals", () => {
   it("matches the API: tax rounded half up once, on the subtotal", () => {
@@ -64,5 +70,31 @@ describe("invoice schema", () => {
     };
     expect(invoiceSchema.safeParse(base).success).toBe(true);
     expect(invoiceSchema.safeParse({ ...base, total_minor: 100.5 }).success).toBe(false);
+  });
+});
+
+describe("exchangeRateFormSchema", () => {
+  const valid = {
+    base_currency: "eur",
+    quote_currency: "USD",
+    rate: "1.0825",
+    effective_on: "2026-11-01",
+    source: "ECB reference",
+  };
+
+  it("normalises codes and accepts exact decimals", () => {
+    const parsed = exchangeRateFormSchema.parse(valid);
+    expect(parsed.base_currency).toBe("EUR");
+    expect(parsed.rate).toBe("1.0825");
+  });
+
+  it("rejects zero, too many decimals and identical currencies", () => {
+    expect(exchangeRateFormSchema.safeParse({ ...valid, rate: "0" }).success).toBe(false);
+    expect(exchangeRateFormSchema.safeParse({ ...valid, rate: "1.12345678901" }).success).toBe(
+      false,
+    );
+    expect(exchangeRateFormSchema.safeParse({ ...valid, quote_currency: "EUR" }).success).toBe(
+      false,
+    );
   });
 });

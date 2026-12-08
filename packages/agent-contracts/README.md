@@ -1,4 +1,6 @@
-# @nexus/agent-contracts (planned)
+# @nexus/agent-contracts (placeholder)
 
-Versioned input/output schemas for every agent (Supervisor, Research, Sales, ...). The API,
-agent runtime and web app will share them. Populated with the agent registry task in Phase 1.
+Agent configuration and API contracts are defined in
+[`packages/shared-types/src/agents.ts`](../shared-types/src/agents.ts) and validated on the server
+by the Pydantic schemas in `apps/api/app/schemas`. This package stays empty until a separate
+contract package is needed.

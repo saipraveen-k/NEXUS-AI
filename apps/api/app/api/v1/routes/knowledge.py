@@ -1,4 +1,5 @@
-"""Knowledge base: add documents (pasted text or a text file), browse, delete and search.
+"""Knowledge base: add documents (pasted text, or a PDF, Word or text file), browse, delete
+and search.
 
 Organization: X-Organization-ID. Everyone reads and searches; members and above add
 documents; admins and owners delete them.
@@ -8,6 +9,7 @@ the ``filename`` query parameter. Only UTF-8 text formats are accepted, checked 
 content as well as by extension, up to 2 MB.
 """
 
+import asyncio
 import uuid
 from typing import Annotated
 
@@ -60,7 +62,7 @@ async def add_text_document(
     response_model=DocumentOut,
     status_code=status.HTTP_201_CREATED,
     responses=error_responses(401, 403, 409, 413, 415, 422),
-    summary="Upload a text file (request body is the file)",
+    summary="Upload a PDF, Word (.docx) or text file (request body is the file)",
 )
 async def upload_document(
     request: Request,
@@ -79,7 +81,7 @@ async def upload_document(
         raw.extend(part)
         if len(raw) > knowledge.MAX_DOCUMENT_BYTES:
             raise knowledge.DocumentTooLargeError("Documents can be at most 2 MB.")
-    content = knowledge.decode_text(bytes(raw))
+    content = await asyncio.to_thread(knowledge.read_upload, bytes(raw), content_type)
     name = filename.replace("\\", "/").rsplit("/", 1)[-1]
     return await knowledge.ingest(
         session,

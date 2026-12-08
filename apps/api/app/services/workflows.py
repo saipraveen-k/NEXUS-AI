@@ -37,7 +37,7 @@ from app.schemas.workflows import (
     WorkflowUpdate,
     check_trigger,
 )
-from app.services import audit
+from app.services import audit, plans
 
 if TYPE_CHECKING:
     from app.api.deps import OrgContext, RequestContext
@@ -185,6 +185,7 @@ async def create_workflow(
     if await _name_taken(session, data.name):
         raise ConflictError("A workflow with this name already exists.")
     await _validate_agents(session, data.steps)
+    await plans.require_room(session, org.organization_id, "workflows")
     token, token_hash = (
         _new_hook_token() if data.trigger_type == WorkflowTrigger.EVENT else (None, None)
     )

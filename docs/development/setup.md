@@ -19,22 +19,32 @@ cp .env.example .env
 `.env` is git-ignored. The defaults work for local development. **Never** put production secrets in
 `.env.example`. The API reads the repo-root `.env`; an optional `apps/api/.env` overrides it.
 
-| Variable                                                 | Used by | Purpose                                                                                             |
-| -------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                           | API     | PostgreSQL URL (`postgresql+psycopg://…`). **Required.**                                            |
-| `REDIS_URL`                                              | API     | Redis URL. **Required.**                                                                            |
-| `CORS_ALLOWED_ORIGINS`                                   | API     | Comma-separated browser origins                                                                     |
-| `HEALTH_CHECK_TIMEOUT_SECONDS`                           | API     | Per-dependency timeout for readiness checks                                                         |
-| `LOG_LEVEL`, `LOG_JSON`                                  | API     | Structured logging                                                                                  |
-| `JWT_SECRET`                                             | API     | Signs access tokens (≥ 32 chars). **Required.** Dev placeholders are rejected in staging/production |
-| `ACCESS_TOKEN_TTL_SECONDS`, `REFRESH_TOKEN_TTL_SECONDS`  | API     | Session lifetimes (default 15 min / 30 days)                                                        |
-| `ALLOW_REGISTRATION`                                     | API     | `false` disables self-service sign-up                                                               |
-| `LOGIN_RATE_LIMIT_*`                                     | API     | Sign-in attempts per email per window (IP limit is 3×)                                              |
-| `ANTHROPIC_API_KEY`                                      | API     | Claude credential (server-side only). Optional: without it agents can be configured but not run     |
-| `AGENT_TEST_RUNS_PER_HOUR`, `AI_REQUEST_TIMEOUT_SECONDS` | API     | Test-run limit per organization; model request timeout                                              |
-| `COOKIE_SECURE`                                          | API     | Override the `Secure` cookie flag (default: on outside development/test)                            |
-| `API_INTERNAL_URL`                                       | Web     | Server-side address of the API for the `/api/v1/*` proxy (default `http://127.0.0.1:8000`)          |
-| `POSTGRES_*`, `*_PORT`                                   | Compose | Container credentials and host ports (bound to 127.0.0.1)                                           |
+| Variable                                                                                   | Used by | Purpose                                                                                                             |
+| ------------------------------------------------------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                                             | API     | PostgreSQL URL (`postgresql+psycopg://…`). **Required.**                                                            |
+| `REDIS_URL`                                                                                | API     | Redis URL. **Required.**                                                                                            |
+| `CORS_ALLOWED_ORIGINS`                                                                     | API     | Comma-separated browser origins                                                                                     |
+| `HEALTH_CHECK_TIMEOUT_SECONDS`                                                             | API     | Per-dependency timeout for readiness checks                                                                         |
+| `LOG_LEVEL`, `LOG_JSON`                                                                    | API     | Structured logging                                                                                                  |
+| `JWT_SECRET`                                                                               | API     | Signs access tokens (≥ 32 chars). **Required.** Dev placeholders are rejected in staging/production                 |
+| `ACCESS_TOKEN_TTL_SECONDS`, `REFRESH_TOKEN_TTL_SECONDS`                                    | API     | Session lifetimes (default 15 min / 30 days)                                                                        |
+| `ALLOW_REGISTRATION`                                                                       | API     | `false` disables self-service sign-up                                                                               |
+| `LOGIN_RATE_LIMIT_*`                                                                       | API     | Sign-in attempts per email per window (IP limit is 3×)                                                              |
+| `ANTHROPIC_API_KEY`                                                                        | API     | Claude credential (server-side only). Optional: without it agents can be configured but not run                     |
+| `AGENT_TEST_RUNS_PER_HOUR`, `AI_REQUEST_TIMEOUT_SECONDS`                                   | API     | Test-run limit per organization; model request timeout                                                              |
+| `COOKIE_SECURE`                                                                            | API     | Override the `Secure` cookie flag (default: on outside development/test)                                            |
+| `TASKS_PER_HOUR`, `WORKER_CONCURRENCY`, `TASK_LEASE_SECONDS`                               | Worker  | Task rate limit per organization; tasks per worker process; lease length before a lost task is failed               |
+| `INBOUND_POLL_INTERVAL_SECONDS`                                                            | Worker  | How often email and Slack triggers are polled                                                                       |
+| `JWT_PREVIOUS_SECRETS`                                                                     | API     | Old signing keys still accepted during a rotation                                                                   |
+| `API_RATE_LIMIT_PER_MINUTE`                                                                | API     | API-wide rate limit per client                                                                                      |
+| `REQUIRE_EMAIL_VERIFICATION`, `EMAIL_VERIFICATION_TTL_HOURS`, `PASSWORD_RESET_TTL_MINUTES` | API     | Email verification and password reset                                                                               |
+| `SMTP_*`, `EMAIL_FROM`                                                                     | API     | Outgoing email. Without `SMTP_HOST`, emails are logged in development                                               |
+| `CREDENTIALS_ENCRYPTION_KEY`                                                               | API     | Fernet key for OAuth tokens, webhook secrets and two-factor secrets. The example key is refused outside development |
+| `ALLOW_PRIVATE_WEBHOOK_TARGETS`                                                            | API     | Allows webhooks to private addresses (development only)                                                             |
+| `GOOGLE_OAUTH_*`, `MICROSOFT_OAUTH_*`, `SLACK_*`, `HUBSPOT_*`, `QUICKBOOKS_*`              | API     | OAuth apps for each integration. Leave empty and the Connected Apps page shows how to configure it                  |
+| `PUBLIC_WEB_URL`, `PUBLIC_API_URL`                                                         | API     | Links in emails and OAuth redirect URIs                                                                             |
+| `API_INTERNAL_URL`                                                                         | Web     | Server-side address of the API for the `/api/v1/*` proxy (default `http://127.0.0.1:8000`)                          |
+| `POSTGRES_*`, `*_PORT`                                                                     | Compose | Container credentials and host ports (bound to 127.0.0.1)                                                           |
 
 > **Use `127.0.0.1`, not `localhost`, in URLs.** On Windows, `localhost` can resolve to IPv6 `::1`
 > first. The containers listen on IPv4 loopback only, and psycopg would wait on the dead IPv6 address.
@@ -52,7 +62,7 @@ cd apps/api && uv sync && cd ../..
 ```bash
 pnpm infra:up          # docker compose up -d postgres redis
 docker compose ps      # both should report (healthy)
-pnpm db:migrate        # alembic upgrade head → extensions, identity tables, RLS policies
+pnpm db:migrate        # alembic upgrade head: all tables and RLS policies (0001–0020)
 ```
 
 ## 4. Run the apps
@@ -68,6 +78,16 @@ pnpm worker                           # task worker (runs agent tasks; needs ANT
 - Liveness: `curl http://localhost:8000/api/v1/health`
 - Readiness: `curl -i http://localhost:8000/api/v1/health/ready` (200 when PostgreSQL, pgvector and
   Redis are healthy, otherwise 503 with per-component detail)
+
+```mermaid
+flowchart LR
+    browser["Browser<br/>localhost:3000"] --> web["Next.js dev server"]
+    web -->|"/api/v1/* proxy"| api["FastAPI<br/>127.0.0.1:8000"]
+    api --> pg[("PostgreSQL<br/>127.0.0.1:5433")]
+    api --> redis[("Redis<br/>127.0.0.1:6379")]
+    worker["pnpm worker"] --> pg
+    worker --> redis
+```
 
 The browser never calls the API directly. It calls the same-origin `/api/v1/*` route in Next.js,
 which forwards to `API_INTERNAL_URL` with explicit header and cookie allowlists.

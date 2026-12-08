@@ -1,3 +1,4 @@
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response, status
@@ -11,7 +12,7 @@ from app.api.deps import (
 )
 from app.core import mailer
 from app.core.cookies import ACCESS_COOKIE, REFRESH_COOKIE, clear_auth_cookies, set_auth_cookies
-from app.core.errors import UnauthorizedError
+from app.core.errors import ConflictError, UnauthorizedError
 from app.core.rate_limit import RateLimiter
 from app.core.security import InvalidTokenError, decode_access_token
 from app.db.session import tenant_session
@@ -31,6 +32,8 @@ from app.schemas.auth import (
     RecoveryCodes,
     RegisterRequest,
     ResetPasswordRequest,
+    SessionOut,
+    SessionsRevoked,
     VerificationSent,
     VerifyEmailRequest,
 )
@@ -350,3 +353,50 @@ async def change_password(
         ctx=ctx,
     )
     return ChangePasswordResponse(other_sessions_signed_out=count)
+
+
+@router.get(
+    "/sessions",
+    response_model=list[SessionOut],
+    responses=error_responses(401),
+    summary="Your signed-in devices",
+)
+async def list_sessions(
+    principal: PrincipalDep, service: AuthServiceDep, response: Response
+) -> list[SessionOut]:
+    response.headers["Cache-Control"] = "no-store"
+    return await service.list_sessions(
+        user_id=principal.user_id, current_session_id=principal.session_id
+    )
+
+
+@router.delete(
+    "/sessions/{session_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=error_responses(401, 404, 409),
+    summary="Sign out one of your other devices",
+)
+async def revoke_session(
+    session_id: uuid.UUID,
+    principal: PrincipalDep,
+    service: AuthServiceDep,
+    ctx: RequestContextDep,
+) -> None:
+    if session_id == principal.session_id:
+        raise ConflictError("This is the device you're using. Use Sign out instead.")
+    await service.revoke_session(user_id=principal.user_id, session_id=session_id, ctx=ctx)
+
+
+@router.post(
+    "/sessions/revoke-others",
+    response_model=SessionsRevoked,
+    responses=error_responses(401),
+    summary="Sign out every device except this one",
+)
+async def revoke_other_sessions(
+    principal: PrincipalDep, service: AuthServiceDep, ctx: RequestContextDep
+) -> SessionsRevoked:
+    count = await service.revoke_other_sessions(
+        user_id=principal.user_id, keep=principal.session_id, ctx=ctx
+    )
+    return SessionsRevoked(sessions_signed_out=count)

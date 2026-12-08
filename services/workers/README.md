@@ -1,6 +1,7 @@
-# Workers (planned)
+# Workers (placeholder)
 
-Independently runnable background workers: document extraction, chunking and embedding,
-scheduled and event-driven workflow runs, and approved-action execution with idempotency keys.
+The background worker is implemented in [`apps/api/app/worker.py`](../../apps/api/app/worker.py)
+and runs with `pnpm worker` (or the `worker` service in `docker-compose.yml`). It executes tasks,
+advances workflow runs, polls email and Slack triggers and runs scheduled imports.
 
-Nothing in this directory runs yet. See `docs/architecture/roadmap.md`.
+See the [architecture overview](../../docs/architecture/overview.md#background-worker).

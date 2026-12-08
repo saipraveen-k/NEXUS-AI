@@ -243,7 +243,12 @@ def _amount(raw: Any, currency: str | None) -> int | None:
 
 
 async def import_hubspot(
-    session: AsyncSession, *, org: "OrgContext", settings: Settings, ctx: "RequestContext"
+    session: AsyncSession,
+    *,
+    org: "OrgContext",
+    settings: Settings,
+    ctx: "RequestContext",
+    scheduled: bool = False,
 ) -> IntegrationSync:
     async def work() -> dict[str, Any]:
         token = await access_token(session, settings, provider_key="hubspot")
@@ -302,7 +307,8 @@ async def import_hubspot(
                 await _import_deal(session, org, item, hub_to_contact, company_currency, stats)
         return stats
 
-    return await _run(session, provider="hubspot", org=org, ctx=ctx, params={}, work=work)
+    params: dict[str, Any] = {"scheduled": True} if scheduled else {}
+    return await _run(session, provider="hubspot", org=org, ctx=ctx, params=params, work=work)
 
 
 async def _import_contact(
@@ -512,6 +518,7 @@ async def import_quickbooks(
     ctx: "RequestContext",
     start: date,
     end: date,
+    scheduled: bool = False,
 ) -> IntegrationSync:
     check_quickbooks_period(start, end)
 
@@ -610,7 +617,9 @@ async def import_quickbooks(
                 stats["by_type"][entity] = imported_here
         return stats
 
-    params = {"start": start.isoformat(), "end": end.isoformat()}
+    params: dict[str, Any] = {"start": start.isoformat(), "end": end.isoformat()}
+    if scheduled:
+        params["scheduled"] = True
     return await _run(session, provider="quickbooks", org=org, ctx=ctx, params=params, work=work)
 
 

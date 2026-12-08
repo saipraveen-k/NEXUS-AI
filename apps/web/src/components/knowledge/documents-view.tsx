@@ -147,7 +147,7 @@ function UploadCard() {
     if (!file) return;
     if (!isSupportedDocument(file.name)) {
       setError(
-        "Upload a text file (.txt, .md, .csv, .json or .html). For PDF or Word, paste the text instead.",
+        "Upload a PDF, Word (.docx) or text file (.txt, .md, .csv, .json or .html). For other formats, paste the text instead.",
       );
       return;
     }
@@ -164,8 +164,8 @@ function UploadCard() {
       <div className="space-y-1">
         <h2 className="text-sm font-semibold text-fg">Upload a file</h2>
         <p className="text-xs text-fg-muted">
-          UTF-8 text formats up to 2 MB: {KNOWLEDGE_EXTENSIONS.join(", ")}. PDF and Word files
-          aren&apos;t supported yet.
+          PDF, Word or UTF-8 text files up to 2 MB: {KNOWLEDGE_EXTENSIONS.join(", ")}. Scanned PDFs
+          without a text layer and older .doc files can&apos;t be read.
         </p>
       </div>
       <input

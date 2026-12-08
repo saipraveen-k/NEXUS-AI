@@ -3,74 +3,111 @@
 **The Autonomous Business Operating System.**
 _One business. One intelligence layer. A team of AI agents working together._
 
-NEXUS AI is a multi-tenant SaaS platform where businesses run operations, sales, marketing,
-finance and knowledge through coordinated AI agents, with human approval for every consequential
-action.
+NEXUS AI is a multi-tenant SaaS platform where a business runs sales, marketing, finance,
+operations and knowledge with coordinated AI agents. People stay in control: every external or
+sensitive action needs a human approval bound to the exact payload that was reviewed.
 
-> **Status: Phase 1 · Task 004 complete.** Foundation, authentication, organizations, RBAC,
-> row-level-security tenant isolation and an audit log (Tasks 001–002); the agent platform
-> foundation: Claude provider, tool framework with action levels, versioned agents (Task 003);
-> and the agent runtime: a background worker that executes tasks with policy-checked tools and
-> Supervisor delegation, recorded as a live timeline in the AI Command Center (Task 004).
-> The approval gateway and the business modules are **not implemented yet**. See
-> [the roadmap](docs/architecture/roadmap.md).
+> **Status:** Phases 1–3 are done, Phase 4 integrations are done except WhatsApp and Xero, and
+> Phase 5 has plans, enforced two-factor, admin tools, industry packs and backups. Integrations
+> need your own OAuth apps, and agents need an Anthropic API key. See
+> [the roadmap](docs/architecture/roadmap.md) for what is done and what is planned.
+
+```mermaid
+flowchart LR
+    person([Person]) --> web["Next.js web app"]
+    web -->|"/api/v1"| api["FastAPI API"]
+    api --> pg[("PostgreSQL<br/>row-level security")]
+    api --> redis[("Redis")]
+    worker["Worker"] --> pg
+    worker --> claude["Claude"]
+    api --> gw{"Approval gateway"}
+    gw -->|approved, payload hash matches| ext["Gmail, Outlook, Slack,<br/>calendars, webhooks"]
+```
+
+## What it does
+
+| Area           | Highlights                                                                                                            |
+| -------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Agents         | Versioned agents on Claude, a Supervisor that delegates, industry packs, live run timeline in the AI Command Center   |
+| Governance     | Tool action levels, approval gateway with payload hashes, full audit log with CSV export                              |
+| Workflows      | Multi-step agent procedures started by hand, on a schedule, by webhook, or by new email or Slack messages             |
+| Intelligence   | CRM with referrals, knowledge base with citations, finance ledger and invoices, marketing, operations, executive view |
+| Integrations   | Google Workspace, Microsoft 365, Slack, HubSpot and QuickBooks imports (on demand or scheduled), signed webhooks      |
+| Administration | Roles, invitations, two-factor (optionally required), signed-in devices, plans with usage limits, backups             |
 
 ## Repository layout
 
 ```
 apps/
-  web/                 Next.js 16 (App Router) frontend: design system, app shell, dashboard
-  api/                 FastAPI modular monolith: /api/v1, health checks, Alembic migrations
-services/
-  agent-runtime/       (planned) LangGraph agent orchestration
-  workers/             (planned) background jobs: document processing, workflows
+  web/                 Next.js 16 (App Router) frontend and same-origin API proxy
+  api/                 FastAPI modular monolith, agent runtime, worker, Alembic migrations
 packages/
-  shared-types/        Zod schemas mirroring API contracts, shared by TS apps
-  agent-contracts/     (planned) agent input/output schemas
+  shared-types/        Zod schemas for every API response, shared with the web app
+  agent-contracts/     (placeholder)
+services/              (placeholders: the runtime and worker live in apps/api)
 infrastructure/        Docker and deployment notes
-database/              Database conventions (migrations live in apps/api/migrations)
-docs/                  architecture · development · security · api
-scripts/               Developer scripts
+database/              Database conventions and migration list
+docs/                  Architecture, API, security, operations, development
+scripts/               verify, backup, restore and restore-drill scripts
 ```
 
 ## Quick start
 
-Prerequisites: **Node.js ≥ 22**, **pnpm 12**, **Python 3.12** with **[uv](https://docs.astral.sh/uv/)**, **Docker Desktop**.
+Prerequisites: **Node.js ≥ 22**, **pnpm 12**, **Python 3.12** with
+**[uv](https://docs.astral.sh/uv/)** and **Docker Desktop**.
 
 ```bash
 cp .env.example .env              # local development defaults
 pnpm install                      # JS workspace
 (cd apps/api && uv sync)          # Python API
-pnpm infra:up                     # PostgreSQL (pgvector) + Redis
-pnpm db:migrate                   # extensions, identity tables, RLS policies
+pnpm infra:up                     # PostgreSQL (pgvector) and Redis
+pnpm db:migrate                   # all tables and row-level security policies
 pnpm dev                          # web on :3000, API on :8000
-pnpm worker                       # task worker (needs ANTHROPIC_API_KEY to run agents)
+pnpm worker                       # runs agent tasks and workflows (needs ANTHROPIC_API_KEY)
 ```
 
-Open http://localhost:3000, create an account, then create your organization. The
-**Platform status** card on the Overview reads `GET /api/v1/health/ready` live.
-
-Full instructions: [docs/development/setup.md](docs/development/setup.md).
+Open http://localhost:3000, create an account, then create your organization. Full instructions:
+[docs/development/setup.md](docs/development/setup.md).
 
 ## Common commands
 
-| Command             | What it does                                           |
-| ------------------- | ------------------------------------------------------ |
-| `pnpm dev`          | Run web and API in watch mode (Turbo)                  |
-| `pnpm lint`         | ESLint (web), `tsc` (shared-types), Ruff (API)         |
-| `pnpm typecheck`    | TypeScript and mypy (strict)                           |
-| `pnpm test`         | Vitest (web, shared-types) and pytest unit tests (API) |
-| `pnpm build`        | Production build of the web app                        |
-| `pnpm format`       | Prettier (TS, CSS, Markdown, YAML)                     |
-| `pnpm infra:up`     | Start PostgreSQL and Redis containers                  |
-| `pnpm db:migrate`   | Apply Alembic migrations                               |
-| `scripts/verify.sh` | Run every check, including live health against Docker  |
+| Command                                           | What it does                                            |
+| ------------------------------------------------- | ------------------------------------------------------- |
+| `pnpm dev`                                        | Run web and API in watch mode (Turbo)                   |
+| `pnpm worker`                                     | Run the background worker                               |
+| `pnpm lint`                                       | ESLint (web), `tsc` (shared-types), Ruff (API)          |
+| `pnpm typecheck`                                  | TypeScript and mypy (strict)                            |
+| `pnpm test`                                       | Vitest (web, shared-types) and pytest unit tests (API)  |
+| `pnpm build`                                      | Production build of the web app                         |
+| `pnpm format`                                     | Prettier (TS, CSS, Markdown, YAML)                      |
+| `pnpm infra:up`                                   | Start PostgreSQL and Redis containers                   |
+| `pnpm db:migrate`                                 | Apply Alembic migrations                                |
+| `scripts/verify.sh`                               | Run every check, including live health against Docker   |
+| `scripts/backup.sh`, `scripts/backup-drill.sh`    | Back up the database; prove a backup restores correctly |
+| `uv run python -m app.cli set-plan <slug> <plan>` | Change an organization's plan (from `apps/api`)         |
+
+## Documentation
+
+| Document                                                    | Contents                                                         |
+| ----------------------------------------------------------- | ---------------------------------------------------------------- |
+| [Architecture overview](docs/architecture/overview.md)      | Components, tenant isolation, AI layer, worker, deployment       |
+| [Request and agent flows](docs/architecture/flows.md)       | Sequence diagrams: sign-in, tasks, approvals, workflows, imports |
+| [Data model](docs/architecture/data-model.md)               | Entity-relationship diagrams for every table                     |
+| [Roadmap](docs/architecture/roadmap.md)                     | Done and planned, by phase                                       |
+| [API reference](docs/api/README.md)                         | Every endpoint, role and response                                |
+| [Security](docs/security/README.md)                         | Controls and the tests that prove them                           |
+| [Backup and restore](docs/operations/backup-and-restore.md) | Backups, restores and drills                                     |
+| [Project checklist](CHECKLIST.md)                           | Verified checks, rules, features and production steps            |
+| [Development setup](docs/development/setup.md)              | Install, configure, run, test, troubleshoot                      |
 
 ## Principles
 
-- **Honest by default.** No mock data stands in for real operations, and no feature claims to work before it does.
-- **Tenant isolation in the backend.** API membership checks, RBAC and PostgreSQL RLS, never frontend filtering. Cross-tenant access is covered by API- and SQL-level tests.
-- **Human approval for consequential actions.** External or sensitive actions (Level 2) always need an approval bound to a payload hash.
+- **Honest by default.** No mock data stands in for real operations, and no feature claims to
+  work before it does. Missing figures show "—" with a reason.
+- **Tenant isolation in the backend.** Membership checks, roles and PostgreSQL row-level
+  security, never frontend filtering.
+- **Human approval for consequential actions.** External or sensitive actions need an approval
+  bound to a payload hash; a changed payload needs a new approval.
+- **Exact numbers.** Money is calculated deterministically in integer minor units. AI explains
+  figures but never invents them.
 - **Auditable agents.** Every important agent action is recorded.
-
-See [docs/security/README.md](docs/security/README.md) and [docs/architecture/overview.md](docs/architecture/overview.md).

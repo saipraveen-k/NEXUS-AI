@@ -36,6 +36,7 @@ from app.models.task import Task, TaskStatus
 from app.runtime.executor import execute_task
 from app.runtime.inbound import poll_inbound
 from app.runtime.workflows import advance_runs, start_due_schedules
+from app.services.sync_schedules import run_due_syncs
 from app.tools.builtin import TOOLS
 from app.tools.registry import ToolRegistry
 
@@ -159,6 +160,7 @@ class Worker:
         """Start due scheduled and inbox/Slack runs, then move running workflow runs forward."""
         started = await start_due_schedules(self.factory)
         inbound = await poll_inbound(self.factory, self.settings) if self.settings else 0
+        syncs = await run_due_syncs(self.factory, self.settings) if self.settings else {}
         outcomes = await advance_runs(
             self.factory,
             ai_configured=self.provider.configured,
@@ -168,6 +170,8 @@ class Worker:
             outcomes["scheduled"] = started
         if inbound:
             outcomes["inbound"] = inbound
+        for outcome, count in syncs.items():
+            outcomes[f"sync_{outcome}"] = count
         return outcomes
 
     async def process_one(self) -> TaskStatus | None:

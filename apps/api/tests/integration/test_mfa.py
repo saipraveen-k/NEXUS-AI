@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from app.core import mailer, totp
-from tests.integration.helpers import DEFAULT_PASSWORD, register
+from tests.integration.helpers import DEFAULT_PASSWORD, add_member, create_org, register
 
 pytestmark = pytest.mark.integration
 
@@ -220,3 +220,38 @@ def test_password_change_cancels_half_finished_sign_ins(make_api: Any) -> None:
     )
     assert late.status_code == 400
     assert late.json()["error"]["code"] == "invalid_link"
+
+
+def test_organizations_can_require_two_factor(make_api: Any, db: Any) -> None:
+    owner = make_api()
+    register(owner, EMAIL)
+    org = create_org(owner, "Acme")
+    settings_url = f"/api/v1/organizations/{org['id']}/settings"
+    # The admin must have it themselves first, so they can't lock themselves out.
+    refused = owner.patch(settings_url, json={"require_two_factor": True})
+    assert refused.status_code == 409
+    _enable(owner)
+    turned_on = owner.patch(settings_url, json={"require_two_factor": True})
+    assert turned_on.status_code == 200, turned_on.text
+    assert turned_on.json()["settings"]["require_two_factor"] is True
+
+    bea = make_api()
+    bea_user = register(bea, "bea@example.com")
+    add_member(db, organization_id=org["id"], user_id=bea_user["id"], role="member")
+    bea.headers["X-Organization-ID"] = org["id"]
+    # Without two-factor: the organization's data is closed, but she can still set it up.
+    blocked = bea.get("/api/v1/agents")
+    assert blocked.status_code == 403
+    assert blocked.json()["error"]["code"] == "two_factor_required"
+    membership = bea.get(ME).json()["memberships"][0]
+    assert membership["organization"]["require_two_factor"] is True
+    assert (
+        bea.post("/api/v1/auth/mfa/setup", json={"password": DEFAULT_PASSWORD}).status_code == 200
+    )
+
+    owner.headers["X-Organization-ID"] = org["id"]
+    assert owner.get("/api/v1/agents").status_code == 200
+    action = db.execute(
+        "SELECT metadata FROM audit_logs WHERE action = 'organization.policy_updated'"
+    ).fetchone()[0]
+    assert action["to"]["require_two_factor"] is True

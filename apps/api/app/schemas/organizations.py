@@ -5,6 +5,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
+from app.core.plans import Plan
 from app.models.organization import MembershipRole
 
 SLUG_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -30,6 +31,8 @@ class OrganizationCreate(BaseModel):
 
 
 class OrganizationUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # the plan, for one, is not tenant-editable
+
     name: OrgName
 
 
@@ -38,6 +41,8 @@ class OrganizationPolicy(BaseModel):
 
     auto_execute_level_1: bool = False
     approval_ttl_hours: int = Field(default=24, ge=1, le=168)
+    # Members without two-factor sign-in can't open the organization until they turn it on.
+    require_two_factor: bool = False
 
 
 class OrganizationPolicyUpdate(BaseModel):
@@ -45,6 +50,7 @@ class OrganizationPolicyUpdate(BaseModel):
 
     auto_execute_level_1: bool | None = None
     approval_ttl_hours: int | None = Field(default=None, ge=1, le=168)
+    require_two_factor: bool | None = None
 
 
 class OrganizationOut(BaseModel):
@@ -54,6 +60,7 @@ class OrganizationOut(BaseModel):
     name: str
     slug: str
     settings: OrganizationPolicy = Field(default_factory=OrganizationPolicy)
+    plan: Plan = Plan.FREE
     created_at: datetime
     updated_at: datetime
 

@@ -1,6 +1,7 @@
 import type { AuditLogEntry, UserMe } from "@nexus/shared-types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -138,6 +139,38 @@ describe("AuditLogView", () => {
     ).toBeInTheDocument();
     const init = fetchSpy.mock.calls[0]?.[1];
     expect((init?.headers as Record<string, string>)["X-Organization-ID"]).toBe(ORG_ID);
+  });
+});
+
+describe("AuditLogView export", () => {
+  it("downloads the CSV for the active organization", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      if (String(input).includes("/audit-logs/export")) {
+        return Promise.resolve(
+          new Response("created_at,action\r\n", {
+            headers: {
+              "content-type": "text/csv",
+              "content-disposition": 'attachment; filename="audit-log-20261204.csv"',
+              "x-export-truncated": "true",
+            },
+          }),
+        );
+      }
+      return Promise.resolve(Response.json({ items: [], next_cursor: null }));
+    });
+    const createUrl = vi.fn(() => "blob:audit");
+    URL.createObjectURL = createUrl;
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const user = userEvent.setup();
+    renderInSession(<AuditLogView />);
+
+    await user.click(await screen.findByRole("button", { name: "Export CSV" }));
+
+    await waitFor(() => expect(click).toHaveBeenCalled());
+    const call = fetchSpy.mock.calls.find(([url]) => String(url).includes("/export"));
+    expect((call?.[1]?.headers as Record<string, string>)["X-Organization-ID"]).toBe(ORG_ID);
+    expect(await screen.findByRole("status")).toHaveTextContent("oldest 50,000 entries");
   });
 });
 

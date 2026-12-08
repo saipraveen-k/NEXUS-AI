@@ -30,7 +30,15 @@ async def get_me(session: AsyncSession, user_id: uuid.UUID) -> UserMe:
         mfa_enabled=user.mfa_enabled_at is not None,
         created_at=user.created_at,
         memberships=[
-            MembershipOut(organization=OrganizationSummary.model_validate(org), role=role)
+            MembershipOut(
+                organization=OrganizationSummary(
+                    id=org.id,
+                    name=org.name,
+                    slug=org.slug,
+                    require_two_factor=bool((org.settings or {}).get("require_two_factor")),
+                ),
+                role=role,
+            )
             for role, org in rows
         ],
     )

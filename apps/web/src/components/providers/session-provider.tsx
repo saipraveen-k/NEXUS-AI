@@ -8,6 +8,8 @@ export interface ActiveOrganization {
   name: string;
   slug: string;
   role: MembershipRole;
+  /** The organization requires members to use two-factor sign-in. */
+  require_two_factor?: boolean;
 }
 
 interface SessionValue {

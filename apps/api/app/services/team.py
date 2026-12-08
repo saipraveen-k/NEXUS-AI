@@ -22,7 +22,7 @@ from app.models.invitation import Invitation
 from app.models.organization import Membership, MembershipRole, Organization
 from app.models.user import User
 from app.schemas.team import InvitationCreated, InvitationOut, InvitationPreview
-from app.services import audit
+from app.services import audit, plans
 
 if TYPE_CHECKING:
     from app.api.deps import OrgContext, Principal, RequestContext
@@ -72,6 +72,7 @@ async def create_invitation(
     )
     if existing_member is not None:
         raise ConflictError("This person is already a member.")
+    await plans.require_room(session, org.organization_id, "members")
 
     token = secrets.token_urlsafe(32)
     invitation = Invitation(

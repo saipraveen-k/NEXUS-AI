@@ -21,6 +21,8 @@ from app.schemas.finance import (
     BudgetLine,
     BudgetSet,
     BudgetStatus,
+    ExchangeRateCreate,
+    ExchangeRateOut,
     FinanceSummary,
     ImportOut,
     ImportPreview,
@@ -163,9 +165,59 @@ async def read_summary(
     session: OrgDbDep,
     start: date | None = None,
     end: date | None = None,
+    report_currency: Annotated[
+        str | None,
+        Query(
+            pattern=r"^[A-Z]{3}$",
+            description="Also convert totals into this currency with recorded exchange rates",
+        ),
+    ] = None,
 ) -> FinanceSummary:
     today = finance.utc_today()
-    return await finance.summary(session, start=start or today.replace(day=1), end=end or today)
+    return await finance.summary(
+        session,
+        start=start or today.replace(day=1),
+        end=end or today,
+        report_currency=report_currency,
+    )
+
+
+# --- exchange rates -------------------------------------------------------------
+
+
+@router.get(
+    "/exchange-rates",
+    response_model=list[ExchangeRateOut],
+    responses=READ,
+    summary="Exchange rates recorded by this organization, newest first",
+)
+async def list_exchange_rates(_org: OrgContextDep, session: OrgDbDep) -> list[ExchangeRateOut]:
+    return await finance.list_rates(session)
+
+
+@router.post(
+    "/exchange-rates",
+    response_model=ExchangeRateOut,
+    status_code=status.HTTP_201_CREATED,
+    responses=WRITE,
+    summary="Record an exchange rate (admins): 1 base = rate quote from a date",
+)
+async def create_exchange_rate(
+    body: ExchangeRateCreate, org: AdminDep, session: OrgDbDep, ctx: RequestContextDep
+) -> ExchangeRateOut:
+    return await finance.create_rate(session, org=org, data=body, ctx=ctx)
+
+
+@router.delete(
+    "/exchange-rates/{rate_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=WRITE,
+    summary="Delete a recorded exchange rate (admins)",
+)
+async def delete_exchange_rate(
+    rate_id: uuid.UUID, org: AdminDep, session: OrgDbDep, ctx: RequestContextDep
+) -> None:
+    await finance.delete_rate(session, org=org, rate_id=rate_id, ctx=ctx)
 
 
 @router.get("/receivables", response_model=Receivables, responses=READ)

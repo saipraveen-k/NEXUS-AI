@@ -24,6 +24,7 @@ import { apiRequest } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 
 import { ClaudeConnection } from "./claude-connection";
+import { IndustryPacks } from "./industry-packs";
 
 export function modelName(models: ModelInfo[] | undefined, id: string): string {
   return models?.find((m) => m.id === id)?.display_name ?? id;
@@ -118,6 +119,8 @@ export function AgentsView() {
           </ul>
         )}
       </Card>
+
+      <IndustryPacks canApply={isAdmin} />
 
       {catalog.data ? (
         <TemplateGallery

@@ -163,12 +163,46 @@ describe("AgentsView", () => {
     expect(post?.[1]?.body).toBe('{"agent_type":"research"}');
   });
 
+  it("applies an industry pack and says what it added", async () => {
+    const pack = {
+      key: "saas",
+      name: "Software (SaaS)",
+      description: "Subscription software companies.",
+      agents: [{ type: "sales", name: "Sales Agent" }],
+      workflows: [{ name: "Churn risk review", description: "Find at-risk accounts.", steps: 2 }],
+    };
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/ai/catalog")) return Response.json(CATALOG);
+      if (url.endsWith("/agents/industry-packs")) return Response.json([pack]);
+      if (url.endsWith("/agents/industry-packs/saas/apply") && init?.method === "POST") {
+        return Response.json({
+          agents_created: ["Sales Agent"],
+          agents_reused: [],
+          workflows_created: ["Churn risk review"],
+          workflows_skipped: [],
+        });
+      }
+      return Response.json([]);
+    });
+    renderInOrg(<AgentsView />);
+
+    expect(await screen.findByText("Sales Agent")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Add the Software (SaaS) pack" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Software (SaaS): Added 1 agent, added 1 workflow.",
+    );
+    expect(fetchSpy.mock.calls.some((c) => String(c[0]).endsWith("/saas/apply"))).toBe(true);
+  });
+
   it("hides configuration actions from members", async () => {
     routeFetch({ "/ai/catalog": CATALOG, "/agents": [] });
     renderInOrg(<AgentsView />, "member");
 
     expect(await screen.findByText(/An admin or owner can add agents/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Add Research Agent/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /pack$/ })).not.toBeInTheDocument();
   });
 });
 

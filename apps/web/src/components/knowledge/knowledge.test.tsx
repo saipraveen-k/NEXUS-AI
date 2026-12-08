@@ -117,7 +117,7 @@ describe("DocumentsView", () => {
     expect(screen.getByRole("button", { name: /delete handbook/i })).toBeInTheDocument();
 
     const input = screen.getByLabelText(/choose a file to upload/i);
-    await user.upload(input, new File(["%PDF"], "report.pdf", { type: "application/pdf" }));
+    await user.upload(input, new File(["PK"], "deck.pptx", { type: "application/octet-stream" }));
     expect(screen.getByText(/paste the text instead/i)).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/upload"))).toBe(false);
 

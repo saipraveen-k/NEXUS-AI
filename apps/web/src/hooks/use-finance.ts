@@ -4,6 +4,8 @@ import {
   budgetLineSchema,
   budgetStatusSchema,
   type EntryKind,
+  type ExchangeRateForm,
+  exchangeRateSchema,
   financeImportSchema,
   financeSummarySchema,
   importPreviewSchema,
@@ -23,8 +25,9 @@ import { useOrgHeaders } from "./use-agents";
 
 export const financeKeys = {
   root: (orgId: string) => ["organizations", orgId, "finance"] as const,
-  summary: (orgId: string, start: string, end: string) =>
-    ["organizations", orgId, "finance", "summary", start, end] as const,
+  summary: (orgId: string, start: string, end: string, report = "") =>
+    ["organizations", orgId, "finance", "summary", start, end, report] as const,
+  rates: (orgId: string) => ["organizations", orgId, "finance", "exchange-rates"] as const,
   transactions: (orgId: string, filters: TransactionFilters) =>
     ["organizations", orgId, "finance", "transactions", filters] as const,
   categories: (orgId: string) => ["organizations", orgId, "finance", "categories"] as const,
@@ -41,12 +44,14 @@ function useOrgQuery() {
   return { orgId: organization.id, headers: useOrgHeaders() };
 }
 
-export function useFinanceSummary(start: string, end: string) {
+export function useFinanceSummary(start: string, end: string, reportCurrency = "") {
   const { orgId, headers } = useOrgQuery();
+  const params = new URLSearchParams({ start, end });
+  if (reportCurrency) params.set("report_currency", reportCurrency);
   return useQuery({
-    queryKey: financeKeys.summary(orgId, start, end),
+    queryKey: financeKeys.summary(orgId, start, end, reportCurrency),
     queryFn: ({ signal }) =>
-      apiRequest(`/finance/summary?${new URLSearchParams({ start, end })}`, {
+      apiRequest(`/finance/summary?${params}`, {
         schema: financeSummarySchema,
         signal,
         headers,
@@ -266,4 +271,47 @@ export function useDeleteInvoice() {
   return useFinanceMutation((id: string, headers) =>
     apiRequest(`/finance/invoices/${id}`, { method: "DELETE", schema: z.unknown(), headers }),
   );
+}
+
+export function useExchangeRates() {
+  const { orgId, headers } = useOrgQuery();
+  return useQuery({
+    queryKey: financeKeys.rates(orgId),
+    queryFn: ({ signal }) =>
+      apiRequest("/finance/exchange-rates", {
+        schema: z.array(exchangeRateSchema),
+        signal,
+        headers,
+      }),
+  });
+}
+
+/** Recording or deleting a rate changes converted totals, so the whole finance cache resets. */
+export function useRecordExchangeRate() {
+  const { orgId, headers } = useOrgQuery();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ExchangeRateForm) =>
+      apiRequest("/finance/exchange-rates", {
+        method: "POST",
+        body,
+        schema: exchangeRateSchema,
+        headers,
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: financeKeys.root(orgId) }),
+  });
+}
+
+export function useDeleteExchangeRate() {
+  const { orgId, headers } = useOrgQuery();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiRequest(`/finance/exchange-rates/${id}`, {
+        method: "DELETE",
+        schema: z.undefined(),
+        headers,
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: financeKeys.root(orgId) }),
+  });
 }

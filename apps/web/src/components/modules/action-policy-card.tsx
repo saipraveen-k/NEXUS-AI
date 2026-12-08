@@ -13,7 +13,7 @@ import { apiRequest } from "@/lib/api/client";
 
 const TTL_OPTIONS = [1, 4, 8, 24, 48, 72, 168];
 
-/** Organization-wide agent action policy (Level 1 auto-run, approval expiry). */
+/** Organization-wide policy: Level 1 auto-run, two-factor requirement, approval expiry. */
 export function ActionPolicyCard() {
   const { organization } = useSession();
   const canEdit = roleAtLeast(organization.role, "admin");
@@ -25,7 +25,11 @@ export function ActionPolicyCard() {
       apiRequest(`/organizations/${organization.id}`, { schema: organizationSchema, signal }),
   });
   const update = useMutation({
-    mutationFn: (body: { auto_execute_level_1?: boolean; approval_ttl_hours?: number }) =>
+    mutationFn: (body: {
+      auto_execute_level_1?: boolean;
+      approval_ttl_hours?: number;
+      require_two_factor?: boolean;
+    }) =>
       apiRequest(`/organizations/${organization.id}/settings`, {
         method: "PATCH",
         body,
@@ -63,6 +67,24 @@ export function ActionPolicyCard() {
                 </span>
                 <span className="block text-xs text-fg-muted">
                   Level 1, e.g. saving drafts. When off, each one goes to the Approvals inbox.
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-3 rounded-md border border-border p-3">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 accent-[var(--accent)]"
+                checked={policy.require_two_factor}
+                disabled={!canEdit || update.isPending}
+                onChange={(e) => update.mutate({ require_two_factor: e.target.checked })}
+              />
+              <span>
+                <span className="block text-[13px] font-medium text-fg">
+                  Require two-factor sign-in for every member
+                </span>
+                <span className="block text-xs text-fg-muted">
+                  Members without it can&apos;t open this organization until they turn it on in
+                  Preferences. You need it on yourself first.
                 </span>
               </span>
             </label>

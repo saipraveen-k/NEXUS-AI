@@ -26,7 +26,14 @@ const FORWARD_REQUEST_HEADERS = [
   "x-forwarded-for",
   ORG_HEADER.toLowerCase(),
 ];
-const FORWARD_RESPONSE_HEADERS = ["content-type", "cache-control", "x-request-id", "retry-after"];
+const FORWARD_RESPONSE_HEADERS = [
+  "content-type",
+  "cache-control",
+  "x-request-id",
+  "retry-after",
+  "content-disposition",
+  "x-export-truncated",
+];
 const FORWARDED_COOKIES = new Set<string>([AUTH_COOKIES.access, AUTH_COOKIES.refresh]);
 const SAFE_SEGMENT = /^[A-Za-z0-9._~-]+$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

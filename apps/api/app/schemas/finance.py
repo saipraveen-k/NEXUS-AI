@@ -1,6 +1,7 @@
 import uuid
 from datetime import date, datetime
-from typing import Annotated
+from decimal import Decimal
+from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
@@ -125,6 +126,30 @@ class MonthTotal(BaseModel):
     net_minor: int
 
 
+class RateUsed(BaseModel):
+    from_currency: str
+    to_currency: str
+    rate: str  # exact decimal: 1 from_currency = rate to_currency
+    inverted: bool  # derived from a rate recorded in the other direction
+    effective_on: date
+    source: str
+
+
+class ConvertedSummary(BaseModel):
+    """Totals in one currency, using the latest recorded rate on or before the period end.
+
+    Only complete: if any currency lacks a recorded rate, the totals are null and the
+    currencies are listed in ``missing``. Nothing is estimated."""
+
+    currency: str
+    complete: bool
+    income_minor: int | None
+    expense_minor: int | None
+    net_minor: int | None
+    rates: list[RateUsed]
+    missing: list[str]
+
+
 class FinanceSummary(BaseModel):
     """Exact totals from recorded, non-voided transactions in the period."""
 
@@ -134,6 +159,40 @@ class FinanceSummary(BaseModel):
     categories: list[CategoryTotal]
     months: list[MonthTotal]
     voided_excluded: int
+    converted: ConvertedSummary | None = None
+
+
+# --- exchange rates ---------------------------------------------------------------
+
+RateValue = Annotated[Decimal, Field(gt=0, max_digits=24, decimal_places=10)]
+
+
+class ExchangeRateCreate(_Strict):
+    base_currency: Currency
+    quote_currency: Currency
+    rate: RateValue  # 1 base_currency = rate quote_currency
+    effective_on: date
+    source: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
+    ] = "Entered manually"
+
+    @field_validator("quote_currency")
+    @classmethod
+    def _different(cls, value: str, info: Any) -> str:
+        if value == info.data.get("base_currency"):
+            raise ValueError("Choose two different currencies.")
+        return value
+
+
+class ExchangeRateOut(BaseModel):
+    id: uuid.UUID
+    base_currency: str
+    quote_currency: str
+    rate: str
+    effective_on: date
+    source: str
+    created_by: PersonRef | None
+    created_at: datetime
 
 
 # --- budgets ----------------------------------------------------------------------

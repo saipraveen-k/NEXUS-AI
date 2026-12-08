@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { ChangePasswordForm } from "@/components/auth/change-password-form";
+import { SignedInDevices } from "@/components/auth/signed-in-devices";
 import { TwoFactorSettings } from "@/components/auth/two-factor-settings";
 import { PageHeader } from "@/components/modules/page-header";
 import { ThemeSelector } from "@/components/modules/theme-selector";
@@ -57,6 +58,18 @@ export default function PreferencesPage() {
           </CardHeader>
           <CardContent>
             <TwoFactorSettings />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex-col items-start gap-0.5">
+            <CardTitle>Signed-in devices</CardTitle>
+            <CardDescription>
+              Sign out anything you don&apos;t recognise, then change your password.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <SignedInDevices />
           </CardContent>
         </Card>
 

@@ -118,8 +118,66 @@ export const financeSummarySchema = z.object({
     }),
   ),
   voided_excluded: z.number().int(),
+  converted: z
+    .object({
+      currency: z.string(),
+      complete: z.boolean(),
+      income_minor: z.number().int().nullable(),
+      expense_minor: z.number().int().nullable(),
+      net_minor: z.number().int().nullable(),
+      rates: z.array(
+        z.object({
+          from_currency: z.string(),
+          to_currency: z.string(),
+          rate: z.string(),
+          inverted: z.boolean(),
+          effective_on: isoDate,
+          source: z.string(),
+        }),
+      ),
+      missing: z.array(z.string()),
+    })
+    .nullable()
+    .default(null),
 });
 export type FinanceSummary = z.infer<typeof financeSummarySchema>;
+
+/** A rate recorded by the organization: 1 base_currency = rate quote_currency. */
+export const exchangeRateSchema = z.object({
+  id: z.uuid(),
+  base_currency: z.string(),
+  quote_currency: z.string(),
+  rate: z.string(),
+  effective_on: isoDate,
+  source: z.string(),
+  created_by: z.object({ id: z.uuid(), full_name: z.string() }).nullable(),
+  created_at: z.iso.datetime({ offset: true }),
+});
+export type ExchangeRate = z.infer<typeof exchangeRateSchema>;
+
+const currencyCode = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z]{3}$/, "Use a 3-letter code such as USD.");
+
+export const exchangeRateFormSchema = z
+  .object({
+    base_currency: currencyCode,
+    quote_currency: currencyCode,
+    rate: z
+      .string()
+      .trim()
+      .regex(/^\d{1,14}(\.\d{1,10})?$/, "Enter a number with up to 10 decimal places.")
+      .refine((v) => Number(v) > 0, "The rate must be more than zero."),
+    effective_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date."),
+    source: z.string().trim().min(1, "Say where the rate comes from.").max(120),
+  })
+  .refine((v) => v.base_currency !== v.quote_currency, {
+    path: ["quote_currency"],
+    message: "Choose two different currencies.",
+  });
+export type ExchangeRateForm = z.infer<typeof exchangeRateFormSchema>;
 
 export const budgetLineSchema = z.object({
   id: z.uuid().nullable(),

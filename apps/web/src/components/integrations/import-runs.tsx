@@ -1,6 +1,12 @@
 "use client";
 
-import { type SyncRun, syncRunSchema, syncStatLines } from "@nexus/shared-types";
+import {
+  SYNC_INTERVALS,
+  type SyncRun,
+  syncRunSchema,
+  syncScheduleSchema,
+  syncStatLines,
+} from "@nexus/shared-types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Download, Loader2, XCircle } from "lucide-react";
 import { useState } from "react";
@@ -10,6 +16,7 @@ import { useSession } from "@/components/providers/session-provider";
 import { Button } from "@/components/ui/button";
 import { Field, FormAlert } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { useOrgHeaders } from "@/hooks/use-agents";
 import { apiRequest } from "@/lib/api/client";
 import { formatRelative } from "@/lib/format";
@@ -111,6 +118,7 @@ export function ImportRuns({
         </form>
       ) : null}
       {runImport.isError ? <FormAlert>{runImport.error.message}</FormAlert> : null}
+      <ImportSchedule provider={provider} canEdit={canImport} />
       {runs.isError ? <FormAlert>{runs.error.message}</FormAlert> : null}
       {runs.data && runs.data.length > 0 ? (
         <ol aria-label="Recent imports" className="space-y-2">
@@ -174,5 +182,112 @@ function RunItem({ run }: { run: SyncRun }) {
         </p>
       ) : null}
     </li>
+  );
+}
+
+/** Run this import on a timer, as the admin who saves the schedule. */
+function ImportSchedule({ provider, canEdit }: { provider: string; canEdit: boolean }) {
+  const { organization } = useSession();
+  const headers = useOrgHeaders();
+  const queryClient = useQueryClient();
+  const key = ["organizations", organization.id, "integrations", provider, "schedule"];
+  const schedule = useQuery({
+    queryKey: key,
+    queryFn: ({ signal }) =>
+      apiRequest(`/integrations/${provider}/schedule`, {
+        schema: syncScheduleSchema.nullable(),
+        signal,
+        headers,
+      }),
+  });
+  const [chosen, setChosen] = useState<number | null>(null);
+  const hours = chosen ?? schedule.data?.interval_hours ?? 24;
+  const save = useMutation({
+    mutationFn: (enabled: boolean) =>
+      apiRequest(`/integrations/${provider}/schedule`, {
+        method: "PUT",
+        schema: syncScheduleSchema,
+        headers,
+        body: { enabled, interval_hours: hours, lookback_days: 7 },
+      }),
+    onSuccess: (data) => queryClient.setQueryData(key, data),
+  });
+  const remove = useMutation({
+    mutationFn: () =>
+      apiRequest(`/integrations/${provider}/schedule`, {
+        method: "DELETE",
+        schema: z.undefined(),
+        headers,
+      }),
+    onSuccess: () => queryClient.setQueryData(key, null),
+  });
+
+  if (schedule.isPending) return null;
+  if (schedule.isError) return <FormAlert>{schedule.error.message}</FormAlert>;
+  const current = schedule.data;
+  const label = (h: number) =>
+    SYNC_INTERVALS.find((i) => i.hours === h)?.label ?? `Every ${h} hours`;
+
+  return (
+    <div className="space-y-1.5 rounded-md border border-border px-3 py-2" aria-label="Schedule">
+      <p className="text-fg">
+        {current?.enabled ? (
+          <>
+            <span className="font-medium">{label(current.interval_hours)}</span>
+            <span className="text-fg-muted">
+              {" "}
+              · next {formatRelative(current.next_run_at)}
+              {current.run_as ? ` · runs as ${current.run_as}` : ""}
+              {provider === "quickbooks" ? ` · last ${current.lookback_days} days each time` : ""}
+            </span>
+          </>
+        ) : current ? (
+          <span className="text-fg-secondary">Scheduled import is off.</span>
+        ) : (
+          <span className="text-fg-secondary">Not scheduled: imports run only when started.</span>
+        )}
+      </p>
+      {current?.last_error ? (
+        <p role="alert" className="text-xs text-danger">
+          {current.last_error}
+        </p>
+      ) : null}
+      {canEdit ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Select
+            aria-label="How often"
+            className="w-40"
+            value={String(hours)}
+            onChange={(e) => setChosen(Number(e.target.value))}
+          >
+            {SYNC_INTERVALS.map((i) => (
+              <option key={i.hours} value={i.hours}>
+                {i.label}
+              </option>
+            ))}
+          </Select>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={save.isPending}
+            onClick={() => save.mutate(true)}
+          >
+            {current?.enabled ? "Update schedule" : "Schedule"}
+          </Button>
+          {current ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={remove.isPending}
+              onClick={() => remove.mutate()}
+            >
+              Stop
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {save.isError ? <FormAlert>{save.error.message}</FormAlert> : null}
+      {remove.isError ? <FormAlert>{remove.error.message}</FormAlert> : null}
+    </div>
   );
 }

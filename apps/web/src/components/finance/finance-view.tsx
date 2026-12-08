@@ -15,6 +15,7 @@ import { useFinanceSummary, useReceivables } from "@/hooks/use-finance";
 import { useIsClient } from "@/hooks/use-is-client";
 
 import { BudgetsTab } from "./budgets-tab";
+import { ConvertedTotals, ExchangeRatesCard } from "./exchange-rates";
 import { InvoicesTab } from "./invoices-tab";
 import {
   formatCalendarDate,
@@ -57,7 +58,7 @@ export function FinanceView() {
         </TabsTrigger>
       </TabsList>
       <TabsContent value="overview">
-        <OverviewTab onAddTransactions={() => setTab("transactions")} />
+        <OverviewTab isAdmin={isAdmin} onAddTransactions={() => setTab("transactions")} />
       </TabsContent>
       <TabsContent value="transactions">
         <TransactionsTab canWrite={canWrite} isAdmin={isAdmin} />
@@ -72,12 +73,21 @@ export function FinanceView() {
   );
 }
 
-function OverviewTab({ onAddTransactions }: { onAddTransactions: () => void }) {
+function OverviewTab({
+  isAdmin,
+  onAddTransactions,
+}: {
+  isAdmin: boolean;
+  onAddTransactions: () => void;
+}) {
   const [period, setPeriod] = useState<PeriodId>("month");
   const [custom, setCustom] = useState(() => periodRange("month"));
+  const [reportCurrency, setReportCurrency] = useState("");
   const [start, end] = period === "custom" ? custom : periodRange(period);
   const validCustom = start !== "" && end !== "" && start <= end;
-  const summary = useFinanceSummary(start, end);
+  const summary = useFinanceSummary(start, end, reportCurrency);
+  const currencies = summary.data?.currencies.map((c) => c.currency) ?? [];
+  const reportOptions = [...new Set([...currencies, ...(reportCurrency ? [reportCurrency] : [])])];
   const receivables = useReceivables();
 
   return (
@@ -125,6 +135,23 @@ function OverviewTab({ onAddTransactions }: { onAddTransactions: () => void }) {
             {formatCalendarDate(start)} – {formatCalendarDate(end)}
           </p>
         )}
+        {reportOptions.length > 1 || reportCurrency ? (
+          <label className="space-y-1 text-[13px] text-fg-secondary">
+            <span className="block">Show totals in</span>
+            <Select
+              className="w-44"
+              value={reportCurrency}
+              onChange={(e) => setReportCurrency(e.target.value)}
+            >
+              <option value="">Each currency</option>
+              {reportOptions.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </Select>
+          </label>
+        ) : null}
       </div>
 
       {period === "custom" && !validCustom ? (
@@ -151,7 +178,10 @@ function OverviewTab({ onAddTransactions }: { onAddTransactions: () => void }) {
           />
         </Card>
       ) : (
-        <SummaryDetail summary={summary.data} />
+        <>
+          {summary.data.converted ? <ConvertedTotals converted={summary.data.converted} /> : null}
+          <SummaryDetail summary={summary.data} />
+        </>
       )}
 
       {receivables.data && receivables.data.outstanding_count > 0 ? (
@@ -170,6 +200,8 @@ function OverviewTab({ onAddTransactions }: { onAddTransactions: () => void }) {
           />
         </div>
       ) : null}
+
+      <ExchangeRatesCard isAdmin={isAdmin} />
     </div>
   );
 }
@@ -255,8 +287,8 @@ function SummaryDetail({ summary }: { summary: FinanceSummary }) {
       </div>
 
       <p className="text-xs text-fg-muted">
-        Figures are exact sums of recorded transactions in each currency. Nothing is estimated or
-        converted between currencies.
+        Figures are exact sums of recorded transactions in each currency. Conversions, when shown,
+        use only exchange rates your team recorded.
         {summary.voided_excluded > 0
           ? ` ${summary.voided_excluded} voided ${
               summary.voided_excluded === 1 ? "transaction is" : "transactions are"

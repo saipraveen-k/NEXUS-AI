@@ -31,11 +31,12 @@ Delivery is phase by phase and task by task. Module `phase` values in
 | Sales and Customer Intelligence pages                                                                                                                           | **Done**                                        |
 | Knowledge base: text uploads and pasted text, sections, keyword search with citations, agent search tool                                                        | **Done**                                        |
 | Semantic (vector) search with pgvector                                                                                                                          | Planned (needs an embeddings provider)          |
-| PDF and Word text extraction                                                                                                                                    | Planned                                         |
+| PDF (pypdf) and Word (.docx) text extraction; scans without a text layer are refused (no OCR)                                                                   | **Done**                                        |
 | Finance: append-only ledger with admin voids, CSV import with preview, per-currency summaries, monthly budgets, invoices with exact tax, read-only agent tools  | **Done**                                        |
 | Finance Intelligence page                                                                                                                                       | **Done**                                        |
 | QuickBooks Online import into the ledger (Phase 4)                                                                                                              | **Done** (needs an Intuit app)                  |
-| Bank feeds, Xero, multi-currency conversion with recorded rates                                                                                                 | Planned                                         |
+| Multi-currency conversion with exchange rates people record (no rate feed)                                                                                      | **Done**                                        |
+| Bank feeds, Xero                                                                                                                                                | Planned (needs providers)                       |
 | Marketing: campaigns, content review bound to a content hash, calendar, recorded results with sources, agent read and draft tools                               | **Done**                                        |
 | Marketing Intelligence page                                                                                                                                     | **Done**                                        |
 | Posting to social networks and email platforms, importing channel analytics                                                                                     | Planned (Phase 4, through the approval gateway) |
@@ -57,14 +58,19 @@ Delivery is phase by phase and task by task. Module `phase` values in
 | WhatsApp Business                                                                                                                   | Planned                                |
 | HubSpot import: contacts and deals into the CRM, add and fill only                                                                  | **Done** (needs a HubSpot app)         |
 | QuickBooks Online import: payments, sales receipts, purchases into the ledger                                                       | **Done** (needs an Intuit app)         |
-| Xero; scheduled or two-way CRM/accounting sync                                                                                      | Planned                                |
+| Scheduled HubSpot and QuickBooks imports (every 6 h to 7 days, re-checks the admin who set it up)                                   | **Done** (needs the connection)        |
+| Xero; two-way CRM/accounting sync                                                                                                   | Planned                                |
 | Inbound triggers: a new Gmail/Outlook email or Slack channel message starts a workflow (polled)                                     | **Done** (needs the connection)        |
 
 ## Phase 5: Enterprise and commercialization
 
-| Scope                                                                                                            | Status   |
-| ---------------------------------------------------------------------------------------------------------------- | -------- |
-| Hardening: JWT signing-key rotation, credential re-encryption command, API security headers, API-wide rate limit | **Done** |
-| Plans, billing and usage limits per plan                                                                         | Planned  |
-| MFA, SSO (SAML/OIDC), advanced RBAC, enterprise administration                                                   | Planned  |
-| Industry templates; backups and restore drills; envelope encryption with a KMS                                   | Planned  |
+| Scope                                                                                                                     | Status                                     |
+| ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Hardening: JWT signing-key rotation, credential re-encryption command, API security headers, API-wide rate limit          | **Done**                                   |
+| Plans (Free, Team, Business) with enforced limits on members, agents, workflows, documents and monthly tokens; usage card | **Done** (plan set by an operator command) |
+| Billing (payment provider, self-serve plan changes)                                                                       | Planned                                    |
+| Two-factor sign-in (authenticator app, recovery codes)                                                                    | **Done**                                   |
+| Organization-enforced two-factor; signed-in devices with sign-out; audit log CSV export                                   | **Done**                                   |
+| SSO (SAML/OIDC), advanced RBAC                                                                                            | Planned                                    |
+| Industry packs (agents and workflows); backup, restore and restore-drill scripts                                          | **Done**                                   |
+| Envelope encryption with a KMS                                                                                            | Planned                                    |

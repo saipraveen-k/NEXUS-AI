@@ -28,7 +28,9 @@ from app.schemas.knowledge import (
     SearchResults,
 )
 from app.schemas.tasks import PersonRef
-from app.services import audit
+from app.services import audit, plans
+from app.services.docx_text import DOCX_TYPE, extract_docx_text
+from app.services.pdf_text import PDF_TYPE, extract_pdf_text
 
 if TYPE_CHECKING:
     from app.api.deps import OrgContext, RequestContext
@@ -39,8 +41,7 @@ CHUNK_CHARS = 1_200
 HIGHLIGHT_START = "[[["
 HIGHLIGHT_STOP = "]]]"
 
-# Extension → stored content type. Binary formats (PDF, Word) need an extractor
-# that is not installed; they are refused with a clear message.
+# Extension → stored content type. Text is extracted from Word (.docx) and PDF files.
 SUPPORTED_TYPES = {
     ".txt": "text/plain",
     ".md": "text/markdown",
@@ -49,6 +50,8 @@ SUPPORTED_TYPES = {
     ".json": "application/json",
     ".html": "text/html",
     ".htm": "text/html",
+    ".docx": DOCX_TYPE,
+    ".pdf": PDF_TYPE,
 }
 
 
@@ -67,10 +70,25 @@ def detect_type(filename: str) -> str:
     extension = match.group(0).lower() if match else ""
     if extension not in SUPPORTED_TYPES:
         raise UnsupportedDocumentError(
-            "Upload a text file (.txt, .md, .csv, .json or .html). PDF and Word files are not "
-            "supported yet: paste their text instead."
+            "Upload a PDF, Word (.docx) or text file (.txt, .md, .csv, .json or .html). Older "
+            ".doc files need saving as .docx first."
         )
     return SUPPORTED_TYPES[extension]
+
+
+def read_upload(raw: bytes, content_type: str) -> str:
+    """The text of an uploaded file: extracted from PDF or Word, or checked as UTF-8 text.
+
+    CPU-bound for PDF and Word: call it in a worker thread."""
+    if len(raw) > MAX_DOCUMENT_BYTES:
+        raise DocumentTooLargeError(
+            f"Documents can be at most {MAX_DOCUMENT_BYTES // 1024 // 1024} MB."
+        )
+    if content_type == DOCX_TYPE:
+        return extract_docx_text(raw)
+    if content_type == PDF_TYPE:
+        return extract_pdf_text(raw)
+    return decode_text(raw)
 
 
 def decode_text(raw: bytes) -> str:
@@ -193,6 +211,7 @@ async def ingest(
     )
     if existing is not None:
         raise ConflictError(f'This content is already in the knowledge base as "{existing}".')
+    await plans.require_room(session, org.organization_id, "documents")
 
     document = KnowledgeDocument(
         organization_id=org.organization_id,

@@ -133,6 +133,26 @@ export const syncRunSchema = z.object({
 });
 export type SyncRun = z.infer<typeof syncRunSchema>;
 
+/** A recurring import, run by the worker as the admin who saved it. */
+export const syncScheduleSchema = z.object({
+  provider: z.string(),
+  enabled: z.boolean(),
+  interval_hours: z.number().int(),
+  lookback_days: z.number().int(),
+  next_run_at: z.iso.datetime({ offset: true }),
+  last_run_at: z.iso.datetime({ offset: true }).nullable(),
+  last_error: z.string().nullable(),
+  run_as: z.string().nullable(),
+});
+export type SyncSchedule = z.infer<typeof syncScheduleSchema>;
+
+export const SYNC_INTERVALS: { hours: number; label: string }[] = [
+  { hours: 6, label: "Every 6 hours" },
+  { hours: 12, label: "Every 12 hours" },
+  { hours: 24, label: "Daily" },
+  { hours: 168, label: "Weekly" },
+];
+
 /** Counters an import reports, in display order, with plain-language labels. */
 const SYNC_STAT_LABEL: [key: string, label: string][] = [
   ["contacts_created", "Contacts added"],
@@ -200,5 +220,6 @@ export type Draft = z.infer<typeof draftSchema>;
 export const organizationPolicySchema = z.object({
   auto_execute_level_1: z.boolean(),
   approval_ttl_hours: z.number().int().min(1).max(168),
+  require_two_factor: z.boolean().default(false),
 });
 export type OrganizationPolicy = z.infer<typeof organizationPolicySchema>;

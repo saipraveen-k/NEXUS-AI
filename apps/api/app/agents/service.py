@@ -24,7 +24,7 @@ from app.schemas.agents import (
     AgentUpdate,
     AgentVersionOut,
 )
-from app.services import audit
+from app.services import audit, plans
 
 if TYPE_CHECKING:
     from app.api.deps import RequestContext
@@ -118,6 +118,7 @@ async def create_agent(
     ctx: "RequestContext",
     source: str = "custom",
 ) -> AgentDetail:
+    await plans.require_room(session, organization_id, "agents")
     agent = Agent(
         organization_id=organization_id,
         name=data.name,

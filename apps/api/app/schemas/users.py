@@ -12,6 +12,7 @@ class OrganizationSummary(BaseModel):
     id: uuid.UUID
     name: str
     slug: str
+    require_two_factor: bool = False
 
 
 class MembershipOut(BaseModel):

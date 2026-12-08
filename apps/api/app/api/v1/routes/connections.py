@@ -36,7 +36,8 @@ from app.integrations import oauth
 from app.integrations.oauth import ProviderError
 from app.models.organization import MembershipRole
 from app.schemas.errors import error_responses
-from app.services import imports
+from app.schemas.sync_schedules import SyncScheduleIn, SyncScheduleOut
+from app.services import imports, sync_schedules
 from app.services import integrations as service
 
 router = APIRouter(prefix="/integrations", tags=["integrations"])
@@ -221,3 +222,49 @@ async def list_syncs(provider: str, _org: OrgContextDep, session: OrgDbDep) -> l
     if provider not in IMPORT_PROVIDERS:
         raise NotFoundError("Unknown import source.")
     return [SyncRunOut(**run) for run in await imports.list_runs(session, provider)]
+
+
+@router.get(
+    "/{provider}/schedule",
+    response_model=SyncScheduleOut | None,
+    responses=error_responses(401, 404),
+    summary="The recurring import schedule (null when none is set)",
+)
+async def read_sync_schedule(
+    provider: str, _org: OrgContextDep, session: OrgDbDep
+) -> SyncScheduleOut | None:
+    return await sync_schedules.get_schedule(session, provider)
+
+
+@router.put(
+    "/{provider}/schedule",
+    response_model=SyncScheduleOut,
+    responses=error_responses(401, 403, 404, 422),
+    summary="Run this import every few hours, as you (admins)",
+    description=(
+        "Saving makes you the admin the imports run as. Each run is recorded in the import "
+        "history like a manual one. If you stop being an admin, the schedule switches off."
+    ),
+)
+async def save_sync_schedule(
+    provider: str,
+    body: SyncScheduleIn,
+    org: AdminDep,
+    session: OrgDbDep,
+    ctx: RequestContextDep,
+) -> SyncScheduleOut:
+    return await sync_schedules.save_schedule(
+        session, org=org, provider=provider, data=body, ctx=ctx
+    )
+
+
+@router.delete(
+    "/{provider}/schedule",
+    status_code=204,
+    responses=error_responses(401, 403, 404),
+    summary="Stop the recurring import (admins)",
+)
+async def delete_sync_schedule(
+    provider: str, org: AdminDep, session: OrgDbDep, ctx: RequestContextDep
+) -> None:
+    await sync_schedules.delete_schedule(session, org=org, provider=provider, ctx=ctx)

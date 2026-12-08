@@ -13,6 +13,7 @@ import uuid
 from collections import defaultdict
 from collections.abc import Iterable
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
@@ -21,11 +22,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError, ConflictError, NotFoundError
+from app.core.fx import convert_minor, invert
 from app.core.money import CURRENCY_PATTERN, MAX_AMOUNT_MINOR, parse_decimal
 from app.models.crm import Contact
 from app.models.finance import (
     Budget,
     EntryKind,
+    ExchangeRate,
     FinanceImport,
     Invoice,
     InvoiceStatus,
@@ -38,7 +41,10 @@ from app.schemas.finance import (
     BudgetSet,
     BudgetStatus,
     CategoryTotal,
+    ConvertedSummary,
     CurrencySummary,
+    ExchangeRateCreate,
+    ExchangeRateOut,
     FinanceSummary,
     ImportOut,
     ImportPreview,
@@ -50,6 +56,7 @@ from app.schemas.finance import (
     InvoicePayment,
     InvoiceUpdate,
     MonthTotal,
+    RateUsed,
     Receivables,
     TransactionCreate,
     TransactionOut,
@@ -539,7 +546,9 @@ async def list_imports(session: AsyncSession) -> list[ImportOut]:
 # --- reports --------------------------------------------------------------------
 
 
-async def summary(session: AsyncSession, *, start: date, end: date) -> FinanceSummary:
+async def summary(
+    session: AsyncSession, *, start: date, end: date, report_currency: str | None = None
+) -> FinanceSummary:
     if start > end:
         raise InvalidFinanceInputError("The start date must be on or before the end date.")
     if (end - start).days > 366 * 5:
@@ -643,7 +652,173 @@ async def summary(session: AsyncSession, *, start: date, end: date) -> FinanceSu
             for (m, c), v in sorted(per_month.items())
         ],
         voided_excluded=int(voided or 0),
+        converted=await _convert(session, per_currency, report_currency, end)
+        if report_currency
+        else None,
     )
+
+
+# --- exchange rates -------------------------------------------------------------
+
+
+async def _rate_for(
+    session: AsyncSession, from_currency: str, to_currency: str, on: date
+) -> RateUsed | None:
+    """The latest rate recorded on or before ``on`` for the pair, in either direction
+    (a direct rate wins a tie)."""
+    rows = (
+        await session.scalars(
+            select(ExchangeRate)
+            .where(
+                or_(
+                    (ExchangeRate.base_currency == from_currency)
+                    & (ExchangeRate.quote_currency == to_currency),
+                    (ExchangeRate.base_currency == to_currency)
+                    & (ExchangeRate.quote_currency == from_currency),
+                ),
+                ExchangeRate.effective_on <= on,
+            )
+            .order_by(ExchangeRate.effective_on.desc())
+            .limit(2)
+        )
+    ).all()
+    if not rows:
+        return None
+    best = rows[0]
+    if len(rows) > 1 and rows[1].effective_on == best.effective_on:
+        best = next(r for r in rows if r.base_currency == from_currency)
+    inverted = best.base_currency != from_currency
+    rate = invert(best.rate) if inverted else best.rate
+    return RateUsed(
+        from_currency=from_currency,
+        to_currency=to_currency,
+        rate=format(rate.normalize(), "f"),
+        inverted=inverted,
+        effective_on=best.effective_on,
+        source=best.source,
+    )
+
+
+async def _convert(
+    session: AsyncSession,
+    per_currency: dict[str, dict[str, int]],
+    target: str,
+    on: date,
+) -> ConvertedSummary:
+    income = expense = 0
+    rates: list[RateUsed] = []
+    missing: list[str] = []
+    for currency, values in sorted(per_currency.items()):
+        if currency == target:
+            income += values["income"]
+            expense += values["expense"]
+            continue
+        used = await _rate_for(session, currency, target, on)
+        if used is None:
+            missing.append(currency)
+            continue
+        rates.append(used)
+        rate = Decimal(used.rate)
+        income += convert_minor(values["income"], currency, target, rate)
+        expense += convert_minor(values["expense"], currency, target, rate)
+    complete = not missing
+    return ConvertedSummary(
+        currency=target,
+        complete=complete,
+        income_minor=income if complete else None,
+        expense_minor=expense if complete else None,
+        net_minor=income - expense if complete else None,
+        rates=rates,
+        missing=missing,
+    )
+
+
+def _rate_out(rate: ExchangeRate, people: dict[uuid.UUID, str]) -> ExchangeRateOut:
+    return ExchangeRateOut(
+        id=rate.id,
+        base_currency=rate.base_currency,
+        quote_currency=rate.quote_currency,
+        rate=format(rate.rate.normalize(), "f"),
+        effective_on=rate.effective_on,
+        source=rate.source,
+        created_by=_person(people, rate.created_by_id),
+        created_at=rate.created_at,
+    )
+
+
+async def list_rates(session: AsyncSession) -> list[ExchangeRateOut]:
+    rates = (
+        await session.scalars(
+            select(ExchangeRate)
+            .order_by(
+                ExchangeRate.effective_on.desc(),
+                ExchangeRate.base_currency,
+                ExchangeRate.quote_currency,
+            )
+            .limit(500)
+        )
+    ).all()
+    people = await _people(session, (r.created_by_id for r in rates))
+    return [_rate_out(r, people) for r in rates]
+
+
+async def create_rate(
+    session: AsyncSession, *, org: "OrgContext", data: ExchangeRateCreate, ctx: "RequestContext"
+) -> ExchangeRateOut:
+    rate = ExchangeRate(
+        organization_id=org.organization_id,
+        created_by_id=org.principal.user_id,
+        **data.model_dump(),
+    )
+    try:
+        async with session.begin_nested():
+            session.add(rate)
+            await session.flush()
+    except IntegrityError as exc:
+        raise ConflictError(
+            f"A {data.base_currency}/{data.quote_currency} rate for "
+            f"{data.effective_on.isoformat()} is already recorded. Delete it first to correct it."
+        ) from exc
+    await session.refresh(rate)
+    _record(
+        session,
+        org,
+        ctx,
+        "finance.exchange_rate_recorded",
+        "finance_exchange_rate",
+        rate.id,
+        {
+            "pair": f"{rate.base_currency}/{rate.quote_currency}",
+            "rate": format(rate.rate.normalize(), "f"),
+            "effective_on": rate.effective_on.isoformat(),
+            "source": rate.source,
+        },
+    )
+    await session.commit()
+    return _rate_out(rate, await _people(session, [rate.created_by_id]))
+
+
+async def delete_rate(
+    session: AsyncSession, *, org: "OrgContext", rate_id: uuid.UUID, ctx: "RequestContext"
+) -> None:
+    rate = await session.scalar(select(ExchangeRate).where(ExchangeRate.id == rate_id))
+    if rate is None:
+        raise NotFoundError("Exchange rate not found.")
+    _record(
+        session,
+        org,
+        ctx,
+        "finance.exchange_rate_deleted",
+        "finance_exchange_rate",
+        rate.id,
+        {
+            "pair": f"{rate.base_currency}/{rate.quote_currency}",
+            "rate": format(rate.rate.normalize(), "f"),
+            "effective_on": rate.effective_on.isoformat(),
+        },
+    )
+    await session.delete(rate)
+    await session.commit()
 
 
 # --- budgets --------------------------------------------------------------------

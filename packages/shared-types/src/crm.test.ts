@@ -48,8 +48,10 @@ describe("knowledge helpers", () => {
     ]);
   });
 
-  it("accepts only text formats", () => {
+  it("accepts PDF, Word and text formats only", () => {
     expect(isSupportedDocument("Notes.MD")).toBe(true);
-    expect(isSupportedDocument("report.pdf")).toBe(false);
+    expect(isSupportedDocument("report.pdf")).toBe(true);
+    expect(isSupportedDocument("Handbook.DOCX")).toBe(true);
+    expect(isSupportedDocument("deck.pptx")).toBe(false);
   });
 });

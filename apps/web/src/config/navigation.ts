@@ -286,9 +286,9 @@ export const NAVIGATION: NavGroup[] = [
         availability: "available",
         phase: 3,
         capabilities: [
-          "Upload text files (.txt, .md, .csv, .json, .html) up to 2 MB, checked by content",
+          "Upload PDF, Word (.docx) and text files (.txt, .md, .csv, .json, .html) up to 2 MB",
           "Paste text directly; duplicates are detected",
-          "Documents split into cited sections; PDF and Word not supported yet",
+          "Documents split into cited sections; scanned PDFs need a text layer (no OCR)",
         ],
         requires: ["Organization"],
         keywords: ["upload", "files"],

@@ -262,7 +262,11 @@ function ManageForm({
     setFormError(null);
     try {
       if (mode === "disable") {
-        await apiRequest("/auth/mfa/disable", { method: "POST", body: values });
+        await apiRequest("/auth/mfa/disable", {
+          method: "POST",
+          body: values,
+          schema: z.undefined(),
+        });
         onDone(null);
       } else {
         const body = await apiRequest("/auth/mfa/recovery-codes", {

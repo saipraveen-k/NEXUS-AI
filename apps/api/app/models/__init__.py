@@ -18,13 +18,18 @@ from app.models.executive import ExecutiveReport
 from app.models.finance import (
     Budget,
     EntryKind,
+    ExchangeRate,
     FinanceImport,
     Invoice,
     InvoiceStatus,
     Transaction,
 )
 from app.models.governance import Approval, ApprovalStatus, Draft, WebhookEndpoint
-from app.models.integration import IntegrationConnection, IntegrationSync
+from app.models.integration import (
+    IntegrationConnection,
+    IntegrationSync,
+    IntegrationSyncSchedule,
+)
 from app.models.invitation import Invitation
 from app.models.knowledge import DocumentStatus, KnowledgeChunk, KnowledgeDocument
 from app.models.marketing import (
@@ -68,10 +73,12 @@ __all__ = [
     "DocumentStatus",
     "Draft",
     "EntryKind",
+    "ExchangeRate",
     "ExecutiveReport",
     "FinanceImport",
     "IntegrationConnection",
     "IntegrationSync",
+    "IntegrationSyncSchedule",
     "Interaction",
     "InteractionKind",
     "Invitation",

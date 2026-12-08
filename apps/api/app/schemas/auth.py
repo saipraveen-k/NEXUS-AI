@@ -1,3 +1,5 @@
+import uuid
+from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, EmailStr, Field, StringConstraints, field_validator
@@ -125,3 +127,19 @@ class RecoveryCodes(BaseModel):
     """Single-use codes for when the phone is unavailable. Shown once; only hashes are kept."""
 
     recovery_codes: list[str]
+
+
+class SessionOut(BaseModel):
+    """A signed-in device of the caller's. Tokens are never included."""
+
+    id: uuid.UUID
+    created_at: datetime
+    last_used_at: datetime | None
+    expires_at: datetime
+    ip_address: str | None
+    user_agent: str | None
+    current: bool
+
+
+class SessionsRevoked(BaseModel):
+    sessions_signed_out: int

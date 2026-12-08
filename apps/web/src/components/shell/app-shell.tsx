@@ -10,6 +10,7 @@ import { CommandPalette } from "./command-palette";
 import { MobileNav } from "./mobile-nav";
 import { Sidebar } from "./sidebar";
 import { SIDEBAR_COOKIE, SIDEBAR_COOKIE_MAX_AGE } from "./sidebar-cookie";
+import { TwoFactorRequiredBanner } from "@/components/auth/two-factor-required-banner";
 import { VerificationBanner } from "@/components/auth/verification-banner";
 import { Topbar } from "./topbar";
 
@@ -86,6 +87,7 @@ export function AppShell({
             className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
           >
             <VerificationBanner />
+            <TwoFactorRequiredBanner />
             {children}
           </motion.div>
         </main>

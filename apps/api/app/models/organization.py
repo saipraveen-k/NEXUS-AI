@@ -46,6 +46,8 @@ class Organization(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     # Organization policy, e.g. {"auto_execute_level_1": false, "approval_ttl_hours": 24}.
     settings: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    # free | team | business (see app.core.plans); changed only by an operator.
+    plan: Mapped[str] = mapped_column(String(20), default="free", server_default="free")
 
 
 class Membership(UUIDPrimaryKeyMixin, TimestampMixin, Base):

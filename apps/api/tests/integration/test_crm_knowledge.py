@@ -11,6 +11,7 @@ from app.core.config import Settings
 from tests.conftest import sync_dsn
 from tests.integration.helpers import add_member, create_org, register
 from tests.integration.test_runtime import ScriptedProvider, answer, call_tool, run_worker_once
+from tests.pdf_builder import blank_pdf, text_pdf
 
 pytestmark = pytest.mark.integration
 
@@ -350,6 +351,19 @@ def test_knowledge_documents_and_search(acme: dict[str, Any], make_api: Any, db:
     assert {"knowledge.document_added", "knowledge.document_deleted"} <= actions
 
 
+def _docx_bytes(*paragraphs: str) -> bytes:
+    import io
+    import zipfile
+
+    ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+    body = "".join(f"<w:p><w:r><w:t>{p}</w:t></w:r></w:p>" for p in paragraphs)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        xml = f"<w:document {ns}><w:body>{body}</w:body></w:document>"
+        archive.writestr("word/document.xml", xml)
+    return buffer.getvalue()
+
+
 def test_knowledge_uploads(acme: dict[str, Any]) -> None:
     api = acme["api"]
     upload = api.post(
@@ -373,12 +387,46 @@ def test_knowledge_uploads(acme: dict[str, Any]) -> None:
     assert "alert" not in chunk["content"]
     assert "Warranty lasts & covers two years." in chunk["content"]
 
+    word = api.post(
+        "/api/v1/knowledge/documents/upload",
+        params={"filename": "Handbook.docx"},
+        content=_docx_bytes("Holiday allowance is 25 days.", "Ask HR for exceptions."),
+    )
+    assert word.status_code == 201, word.text
+    assert word.json()["title"] == "Handbook"
+    assert word.json()["content_type"].endswith("wordprocessingml.document")
+    found = api.get("/api/v1/knowledge/search", params={"q": "holiday allowance"}).json()
+    assert any(h["document_id"] == word.json()["id"] for h in found["hits"])
+    broken = api.post(
+        "/api/v1/knowledge/documents/upload",
+        params={"filename": "old.docx"},
+        content=b"PK-not-really-a-zip legacy .doc",
+    )
+    assert broken.status_code == 422
+    assert broken.json()["error"]["code"] == "unreadable_document"
+
     pdf = api.post(
         "/api/v1/knowledge/documents/upload",
-        params={"filename": "report.pdf"},
-        content=b"%PDF-1.7",
+        params={"filename": "Pricing.pdf"},
+        content=text_pdf("Pricing 2026", "The Pro plan costs 49 USD per seat."),
     )
-    assert pdf.status_code == 415
+    assert pdf.status_code == 201, pdf.text
+    assert pdf.json()["content_type"] == "application/pdf"
+    found = api.get("/api/v1/knowledge/search", params={"q": "Pro plan seat"}).json()
+    assert any(h["document_id"] == pdf.json()["id"] for h in found["hits"])
+    scan = api.post(
+        "/api/v1/knowledge/documents/upload",
+        params={"filename": "scan.pdf"},
+        content=blank_pdf(),
+    )
+    assert scan.status_code == 422
+    assert "no text layer" in scan.json()["error"]["message"]
+    unsupported = api.post(
+        "/api/v1/knowledge/documents/upload",
+        params={"filename": "deck.pptx"},
+        content=b"PK",
+    )
+    assert unsupported.status_code == 415
     binary = api.post(
         "/api/v1/knowledge/documents/upload",
         params={"filename": "notes.txt"},
@@ -401,7 +449,7 @@ def test_knowledge_uploads(acme: dict[str, Any]) -> None:
         "/api/v1/knowledge/documents/upload", params={"filename": "blank.txt"}, content=b"  \n "
     )
     assert empty.status_code == 415
-    assert len(api.get("/api/v1/knowledge/documents").json()) == 2
+    assert len(api.get("/api/v1/knowledge/documents").json()) == 4
 
 
 # --- agent tools --------------------------------------------------------------
