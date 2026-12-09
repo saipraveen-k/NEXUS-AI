@@ -1,0 +1,26 @@
+sequenceDiagram
+    autonumber
+    participant Trg as Trigger
+    participant Wk as Worker tick
+    participant DB as PostgreSQL
+
+    alt Manual
+        Trg->>DB: POST /workflows/{id}/runs creates a run
+    else Incoming webhook
+        Trg->>DB: POST /hooks/workflows/{token} creates a run
+    else Schedule
+        Wk->>DB: Find active workflows with next_run_at due
+        Wk->>DB: Start a run unless one is still running
+    else New email or Slack message
+        Wk->>Wk: Poll the connected inbox or channel since the cursor
+        Wk->>DB: Start a run with the message as untrusted trigger data
+    end
+    loop advance_runs
+        Wk->>DB: Lock running run FOR NO KEY UPDATE SKIP LOCKED
+        alt Current step's task finished
+            Wk->>Wk: Evaluate next steps' conditions on its output
+            Wk->>DB: Queue the next step as a task, or finish the run
+        else Still running
+            Wk->>Wk: Leave it
+        end
+    end

@@ -1,0 +1,10 @@
+stateDiagram-v2
+    [*] --> queued: POST /tasks or workflow step
+    queued --> running: worker claims it
+    queued --> cancelled: person cancels
+    running --> succeeded
+    running --> failed: error, refusal, token limit,<br/>max steps or lost lease
+    running --> cancelled: person cancels
+    succeeded --> [*]
+    failed --> [*]
+    cancelled --> [*]

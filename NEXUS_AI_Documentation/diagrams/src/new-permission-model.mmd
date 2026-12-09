@@ -1,0 +1,15 @@
+flowchart LR
+    subgraph l0["Level 0 · Read (28 tools)"]
+        r1["crm.search_contacts<br/>finance.summary<br/>knowledge.search<br/>gmail.search …"]
+    end
+    subgraph l1["Level 1 · Internal (4 tools)"]
+        i1["crm.log_interaction<br/>crm.set_follow_up<br/>marketing.draft_content<br/>drafts.create"]
+    end
+    subgraph l2["Level 2 · External (6 tools)"]
+        e1["gmail.send · outlook.send_mail<br/>calendar.create_event · outlook.create_event<br/>slack.post_message · webhook.send"]
+    end
+    l0 -->|"on allowlist"| allow["Runs immediately"]
+    l1 -->|"auto_execute_level_1 = true"| allow
+    l1 -->|"default"| appr["Approval request"]
+    l2 -->|"always"| appr
+    appr -->|"admin approves the exact hash"| run["Executes once"]

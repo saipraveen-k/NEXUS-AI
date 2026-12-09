@@ -1,0 +1,23 @@
+sequenceDiagram
+    autonumber
+    participant S as Admin or schedule
+    participant A as API or worker
+    participant Pr as HubSpot or QuickBooks
+    participant DB as PostgreSQL
+
+    alt Run now
+        S->>A: POST /integrations/{provider}/sync
+    else Scheduled
+        A->>DB: Claim due schedules SKIP LOCKED, move next_run_at forward
+        A->>DB: Re-check run-as admin: active, still admin, two-factor if required
+        alt No longer qualifies
+            A->>DB: Disable schedule, record reason in last_error
+        end
+    end
+    A->>Pr: Fetch records (refreshing tokens if needed)
+    A->>DB: One transaction: add new records, fill empty fields only
+    alt Provider error
+        A->>DB: Roll back, record run as failed with the reason
+    else Success
+        A->>DB: Record run as succeeded with counters, audit
+    end

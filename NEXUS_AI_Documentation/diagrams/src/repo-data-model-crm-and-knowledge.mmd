@@ -1,0 +1,60 @@
+erDiagram
+    contacts ||--o{ deals : "has"
+    contacts ||--o{ interactions : "history"
+    contacts ||--o{ referrals : "partner"
+    contacts ||--o{ referrals : "referred"
+    contacts ||--o{ finance_invoices : "billed"
+    knowledge_documents ||--|{ knowledge_chunks : "split into"
+
+    contacts {
+        uuid id PK
+        text full_name
+        text email
+        text company
+        text stage "lead, prospect, customer, former_customer, partner"
+        date next_follow_up_on
+        text external_source "hubspot"
+        text external_id
+        uuid owner_id FK
+    }
+    deals {
+        uuid id PK
+        uuid contact_id FK
+        text title
+        text stage
+        bigint amount_minor
+        char currency
+        date expected_close_on
+    }
+    interactions {
+        uuid id PK
+        uuid contact_id FK
+        text kind
+        timestamptz occurred_at
+        text summary
+        bool recorded_by_agent
+    }
+    referrals {
+        uuid id PK
+        text direction "given, received"
+        uuid partner_contact_id FK
+        uuid referred_contact_id FK
+        text status "open, contacted, converted, closed_lost"
+        bigint amount_minor
+    }
+    knowledge_documents {
+        uuid id PK
+        text title
+        text source_type "upload, text"
+        text content_type
+        text sha256
+        text status "ready, failed"
+        int chunk_count
+    }
+    knowledge_chunks {
+        uuid id PK
+        uuid document_id FK
+        int position
+        text content
+        tsvector search_vector
+    }

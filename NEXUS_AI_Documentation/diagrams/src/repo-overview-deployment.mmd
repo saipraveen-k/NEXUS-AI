@@ -1,0 +1,13 @@
+flowchart LR
+    subgraph compose["docker-compose.yml"]
+        pgc[("postgres<br/>pgvector/pgvector:pg17")]
+        rc[("redis")]
+        apic["api<br/>alembic upgrade head,<br/>then uvicorn"]
+        wc["worker<br/>scale with --scale worker=N"]
+        webc["web"]
+    end
+    webc --> apic
+    apic --> pgc
+    apic --> rc
+    wc --> pgc
+    wc --> rc

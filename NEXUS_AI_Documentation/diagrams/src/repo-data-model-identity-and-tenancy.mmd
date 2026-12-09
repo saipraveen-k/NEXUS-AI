@@ -1,0 +1,78 @@
+erDiagram
+    users ||--o{ memberships : "belongs to"
+    organizations ||--o{ memberships : has
+    users ||--o{ auth_sessions : "signs in with"
+    auth_sessions ||--o{ auth_refresh_tokens : rotates
+    users ||--o{ user_tokens : "verification and reset"
+    users ||--o| user_mfa : "two-factor"
+    organizations ||--o{ invitations : sends
+    organizations ||--o{ audit_logs : records
+    users ||--o{ audit_logs : "acted in"
+
+    users {
+        uuid id PK
+        text email UK
+        text password_hash
+        text full_name
+        bool is_active
+        timestamptz email_verified_at
+        timestamptz mfa_enabled_at
+    }
+    organizations {
+        uuid id PK
+        text name
+        text slug UK
+        jsonb settings "require_two_factor, action policy"
+        text plan "free, team, business"
+    }
+    memberships {
+        uuid id PK
+        uuid organization_id FK
+        uuid user_id FK
+        enum role "owner, admin, member, viewer"
+    }
+    auth_sessions {
+        uuid id PK
+        uuid user_id FK
+        timestamptz expires_at
+        timestamptz revoked_at
+        text user_agent
+        text ip_address
+    }
+    auth_refresh_tokens {
+        uuid id PK
+        uuid session_id FK
+        text token_hash
+        timestamptz used_at
+    }
+    user_tokens {
+        uuid id PK
+        uuid user_id FK
+        text purpose "verify_email, reset_password, mfa_login"
+        text token_hash
+        timestamptz expires_at
+    }
+    user_mfa {
+        uuid user_id PK
+        text secret_encrypted
+        bigint last_step "blocks code replay"
+        jsonb recovery_code_hashes
+    }
+    invitations {
+        uuid id PK
+        uuid organization_id FK
+        text email
+        enum role
+        text token_hash
+        timestamptz expires_at
+    }
+    audit_logs {
+        uuid id PK
+        uuid organization_id FK
+        uuid actor_user_id FK
+        text action
+        text resource_type
+        text resource_id
+        jsonb metadata
+        text request_id
+    }

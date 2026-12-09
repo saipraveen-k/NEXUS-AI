@@ -1,0 +1,9 @@
+flowchart TB
+    meet["Chapter meeting<br/>referral given / received"] --> rec["crm/referrals<br/>direction, partner, referred contact,<br/>status, amount"]
+    rec --> status{"Status"}
+    status --> open["open"] --> contacted["contacted"] --> conv["converted<br/>(amount recorded)"]
+    contacted --> lost["closed_lost"]
+    rec --> summary["crm.referral_summary<br/>per-partner given / received / converted value"]
+    summary --> agents["Sales and Executive agents<br/>answer referral questions"]
+    future["Proposed (not implemented):<br/>referral matching, complementary-business discovery"]:::proposed
+    classDef proposed stroke-dasharray: 5 5

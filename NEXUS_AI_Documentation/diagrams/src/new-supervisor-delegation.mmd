@@ -1,0 +1,21 @@
+sequenceDiagram
+    autonumber
+    actor P as Person
+    participant W as Worker (executor)
+    participant S as Supervisor run (depth 0)
+    participant M as Model
+    participant R as Specialist run (depth 1)
+    P->>W: Task for the Supervisor
+    W->>W: Load all active non-Supervisor agents as delegates
+    W->>S: run_agent(spec, input, history)
+    S->>M: Turn with tools + delegate_to_agent(agent enum, task)
+    M-->>S: tool_use delegate_to_agent {agent, task}
+    S->>S: Check: Supervisor, depth 0, known agent, non-empty task
+    S->>R: run_agent(target, task, depth=1, parent_run_id)
+    R->>M: Specialist turns with its own allowlisted tools
+    M-->>R: Answer
+    R-->>S: Answer text as tool_result (or error if it failed)
+    S->>M: Continue with the specialist's result
+    M-->>S: Final answer
+    S-->>W: RunOutcome (text, tokens)
+    W-->>P: Task succeeded, timeline recorded

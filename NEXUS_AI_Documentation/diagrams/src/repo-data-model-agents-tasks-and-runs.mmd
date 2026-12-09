@@ -1,0 +1,96 @@
+erDiagram
+    agents ||--|{ agent_versions : "immutable versions"
+    agents ||--o{ tasks : "assigned"
+    tasks ||--o{ agent_runs : "executed as"
+    agent_runs ||--o{ agent_runs : "delegates to"
+    agent_runs ||--o{ tool_calls : makes
+    agent_runs ||--o{ run_events : "timeline"
+    tasks ||--o{ tasks : "follow-up of"
+    agents ||--o{ usage_records : "spends tokens"
+    workflow_runs ||--o{ tasks : "one per step"
+    workflows ||--o{ workflow_runs : starts
+
+    agents {
+        uuid id PK
+        text name UK "per organization"
+        enum agent_type
+        enum status
+        int current_version
+    }
+    agent_versions {
+        uuid id PK
+        uuid agent_id FK
+        int version
+        text instructions
+        text model_id
+        text effort
+        jsonb tools "allowlist"
+        jsonb limits "steps, timeout, tokens"
+    }
+    tasks {
+        uuid id PK
+        uuid agent_id FK
+        uuid created_by_id FK
+        uuid workflow_run_id FK
+        int workflow_step
+        enum status
+        text worker_id
+        timestamptz lease_expires_at
+        int input_tokens
+        int output_tokens
+    }
+    agent_runs {
+        uuid id PK
+        uuid task_id FK
+        uuid parent_run_id FK
+        uuid agent_id FK
+        int agent_version
+        int depth
+        enum status
+        int steps
+    }
+    tool_calls {
+        uuid id PK
+        uuid run_id FK
+        text tool_name
+        int level "0 read, 1 internal, 2 external"
+        text decision "allow, require_approval, deny"
+        text status
+        jsonb input
+        jsonb output
+    }
+    run_events {
+        uuid id PK
+        uuid run_id FK
+        int seq
+        text type
+        text message
+    }
+    usage_records {
+        uuid id PK
+        uuid agent_id FK
+        uuid user_id FK
+        text source
+        text model_id
+        int input_tokens
+        int output_tokens
+    }
+    workflows {
+        uuid id PK
+        text name
+        enum status "active, paused"
+        enum trigger_type "manual, schedule, event, inbox, slack"
+        timestamptz next_run_at
+        jsonb trigger_config
+        jsonb steps
+        int version
+    }
+    workflow_runs {
+        uuid id PK
+        uuid workflow_id FK
+        enum status
+        int current_step
+        jsonb step_results
+        jsonb trigger_payload "untrusted data"
+        uuid run_as_user_id FK
+    }

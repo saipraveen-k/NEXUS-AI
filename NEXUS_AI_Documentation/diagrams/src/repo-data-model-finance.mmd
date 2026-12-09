@@ -1,0 +1,51 @@
+erDiagram
+    finance_imports ||--o{ finance_transactions : "imported"
+    finance_invoices ||--o| finance_transactions : "payment"
+    contacts ||--o{ finance_invoices : "billed"
+
+    finance_transactions {
+        uuid id PK
+        text kind "income, expense"
+        date occurred_on
+        text category
+        bigint amount_minor
+        char currency
+        text source "manual, import, invoice, quickbooks"
+        text external_id
+        uuid import_id FK
+        uuid invoice_id FK
+        timestamptz voided_at
+        text void_reason
+    }
+    finance_imports {
+        uuid id PK
+        text filename
+        text sha256 UK "same file twice is refused"
+        int row_count
+    }
+    finance_invoices {
+        uuid id PK
+        text number UK "per organization"
+        uuid contact_id FK
+        text status "draft, sent, paid, void"
+        jsonb lines
+        bigint subtotal_minor
+        int tax_rate_bps
+        bigint total_minor
+        date due_date
+    }
+    finance_budgets {
+        uuid id PK
+        text category
+        date month
+        bigint amount_minor
+        char currency
+    }
+    finance_exchange_rates {
+        uuid id PK
+        char base_currency
+        char quote_currency
+        numeric rate "24,10"
+        date effective_on
+        text source
+    }

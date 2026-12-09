@@ -1,0 +1,22 @@
+sequenceDiagram
+    autonumber
+    actor O as Business owner
+    participant T as Tasks API
+    participant Wk as Worker
+    participant S as Supervisor
+    participant R as Research Agent
+    participant Sa as Sales Agent
+    participant DB as PostgreSQL
+    participant Ap as Approvals inbox
+    O->>T: "Prepare a follow-up for Grace Hopper"
+    T->>DB: task queued
+    Wk->>S: run (depth 0)
+    S->>R: delegate: account research
+    R->>DB: crm.get_contact, crm.pipeline_summary (L0)
+    R-->>S: findings with sources
+    S->>Sa: delegate: draft the follow-up
+    Sa->>DB: drafts.create / gmail.send → approval (L1/L2)
+    Sa-->>S: "awaiting approval"
+    S-->>O: answer + pending approval
+    O->>Ap: review exact payload, approve
+    Ap->>DB: executed once, audited

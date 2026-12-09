@@ -1,0 +1,37 @@
+erDiagram
+    tasks ||--o{ approvals : "requested during"
+    agent_runs ||--o{ approvals : "requested by"
+    agents ||--o{ approvals : "on behalf of"
+    users ||--o{ approvals : decides
+    tasks ||--o{ drafts : produces
+    organizations ||--o{ webhook_endpoints : registers
+
+    approvals {
+        uuid id PK
+        uuid task_id FK
+        uuid run_id FK
+        text tool_name
+        int level
+        jsonb payload "immutable"
+        text payload_hash "SHA-256, canonical JSON"
+        enum status
+        timestamptz expires_at
+        uuid decided_by_id FK
+        jsonb execution_result
+    }
+    drafts {
+        uuid id PK
+        text kind
+        text title
+        text body
+        text status
+        uuid task_id FK
+    }
+    webhook_endpoints {
+        uuid id PK
+        text name
+        text url
+        text secret_encrypted
+        text status
+        text last_delivery_status
+    }

@@ -1,0 +1,9 @@
+flowchart TB
+    l1["Edge of the app<br/>HTTPS (deployment), security headers, CSP,<br/>Origin check, API rate limit 600/min"]
+    l2["Identity<br/>argon2id, 900 s JWT, rotating refresh tokens,<br/>TOTP 2FA, device sessions, email links"]
+    l3["Authorization<br/>membership → 404, require_role, org 2FA policy"]
+    l4["Data isolation<br/>SET LOCAL ROLE nexus_app + RLS (112 policies)"]
+    l5["Agent governance<br/>allowlists, action levels, payload-hash approvals,<br/>limits, prompt-injection boundary"]
+    l6["Secrets and integrations<br/>MultiFernet tokens, OAuth state + PKCE,<br/>HMAC webhooks, SSRF guard"]
+    l7["Accountability<br/>append-only audit log, run events, backups + drill"]
+    l1 --> l2 --> l3 --> l4 --> l5 --> l6 --> l7

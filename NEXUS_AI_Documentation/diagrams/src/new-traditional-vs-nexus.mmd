@@ -1,0 +1,15 @@
+flowchart TB
+    subgraph trad["Traditional stack"]
+        direction TB
+        a1["CRM · Accounting · Email · Docs<br/>(separate tools)"]
+        a1 --> a5["People copy data between tools"]
+    end
+    subgraph assist["AI-assisted"]
+        direction TB
+        b1["Separate chatbot"] --> b2["Copy-paste answers<br/>no access to records,<br/>no audit"]
+    end
+    subgraph nexus["NEXUS AI"]
+        direction TB
+        c1["Shared records<br/>(CRM, finance, marketing, knowledge)"] --> c2["Agents with permissioned tools"]
+        c2 --> c3["Approval gateway + audit log"]
+    end

@@ -1,0 +1,10 @@
+flowchart TB
+    up["Upload .txt .md .csv .pdf .docx<br/>or pasted text (≤ 2 MB)"] --> val{"Validate<br/>extension, UTF-8,<br/>DOCX entities, PDF caps"}
+    val -- refused --> err["422 with reason<br/>(e.g. scanned PDF, no OCR)"]
+    val -- ok --> ext["Extract text<br/>pypdf / docx parser"]
+    ext --> split["Split into sections<br/>knowledge_chunks"]
+    split --> tsv["search_vector (tsvector)<br/>PostgreSQL full-text index"]
+    tsv --> q["GET /knowledge/search<br/>knowledge.search tool"]
+    q --> cite["Ranked passages with<br/>document + section citations"]
+    vec["pgvector embeddings<br/>(planned, not implemented)"]:::proposed
+    classDef proposed stroke-dasharray: 5 5

@@ -1,0 +1,14 @@
+sequenceDiagram
+    autonumber
+    participant Wk as Worker (every 120 s)
+    participant Gm as Gmail / Outlook API
+    participant DB as PostgreSQL
+    participant Ag as Customer Success Agent
+    Wk->>DB: Active inbox-triggered workflows + cursor
+    Wk->>Gm: List messages since cursor (connected account)
+    Gm-->>Wk: New messages
+    Wk->>DB: Start a run, message stored as trigger_payload (untrusted)
+    Wk->>DB: Queue step 1 task with the message fenced as trigger data
+    Ag->>DB: crm.search_contacts, knowledge.search (L0)
+    Ag->>DB: drafts.create → approval unless Level 1 auto-run
+    Note over Wk,Ag: Implemented and tested with mocked provider HTTP. It needs a connected Google or Microsoft account to run for real.

@@ -1,0 +1,7 @@
+flowchart TB
+    browser["Browser"] --> mw["src/proxy.ts<br/>no cookies: /sign-in<br/>expired access: refresh"]
+    mw --> layout["(app)/layout.tsx<br/>GET /users/me"]
+    layout --> provider["SessionProvider<br/>user, active organization, role"]
+    provider --> page["Page and components<br/>TanStack Query + Zod"]
+    page --> apiproxy["/api/v1 proxy<br/>cookies, Origin,<br/>X-Organization-ID"]
+    apiproxy --> fastapi["FastAPI"]

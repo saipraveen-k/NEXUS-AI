@@ -1,0 +1,22 @@
+sequenceDiagram
+    autonumber
+    participant Wk as Worker (agent run)
+    participant DB as PostgreSQL
+    actor Ad as Admin
+    participant A as API
+    participant T as Tool (Gmail, Slack, webhook...)
+
+    Wk->>DB: Insert approval (payload, payload_hash, expires_at)
+    Ad->>A: GET /approvals/{id}
+    A-->>Ad: Payload, hash, who asked and why
+    Ad->>A: POST /approvals/{id}/approve with the reviewed payload_hash
+    A->>A: Recompute hash from stored payload
+    alt Hash differs, expired, or already decided
+        A-->>Ad: 409, nothing executed
+    else Matches
+        A->>DB: UPDATE status pending to executing (single conditional update)
+        A->>T: Execute with the approval id as idempotency key
+        T-->>A: Result or error
+        A->>DB: executed or failed, audit approval.executed
+        A-->>Ad: Approval with outcome
+    end

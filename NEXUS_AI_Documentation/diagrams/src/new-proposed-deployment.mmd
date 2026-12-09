@@ -1,0 +1,12 @@
+flowchart LR
+    user(["Browser"]) -->|HTTPS| vercel["Web app<br/>(proposed: Vercel)"]
+    vercel -->|"/api/v1 proxy"| lb["API containers<br/>(proposed: managed container service)"]
+    lb --> mpg[("Managed PostgreSQL 17<br/>+ pgvector, PITR backups")]
+    lb --> mredis[("Managed Redis")]
+    wk["Worker containers<br/>scale horizontally (SKIP LOCKED)"] --> mpg
+    wk --> mredis
+    wk --> ai["Gemini / Claude APIs"]
+    lb --> sec["Secret manager / KMS<br/>(planned)"]
+    wk --> sec
+    lb --> obs["Logs + metrics + alerts<br/>(not implemented)"]
+    note["PROPOSED architecture — nothing is deployed;<br/>no infrastructure-as-code exists"]

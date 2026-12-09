@@ -1,0 +1,34 @@
+erDiagram
+    organizations ||--o{ integration_connections : "one per provider"
+    organizations ||--o{ integration_syncs : "import runs"
+    organizations ||--o{ integration_sync_schedules : "one per provider"
+    users ||--o{ integration_sync_schedules : "runs as"
+
+    integration_connections {
+        uuid id PK
+        text provider "google, microsoft, slack, hubspot, quickbooks"
+        text status
+        text account_name
+        jsonb scopes
+        text access_token_encrypted
+        text refresh_token_encrypted
+        timestamptz expires_at
+    }
+    integration_syncs {
+        uuid id PK
+        text provider
+        text status "succeeded, failed"
+        jsonb params "period, scheduled"
+        jsonb stats "counters"
+        text error
+    }
+    integration_sync_schedules {
+        uuid id PK
+        text provider "hubspot, quickbooks"
+        bool enabled
+        int interval_hours "6 to 168"
+        int lookback_days "1 to 90"
+        timestamptz next_run_at
+        text last_error
+        uuid run_as_id FK
+    }

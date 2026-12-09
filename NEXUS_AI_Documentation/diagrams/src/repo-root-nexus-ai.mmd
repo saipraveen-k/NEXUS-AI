@@ -1,0 +1,9 @@
+flowchart LR
+    person([Person]) --> web["Next.js web app"]
+    web -->|"/api/v1"| api["FastAPI API"]
+    api --> pg[("PostgreSQL<br/>row-level security")]
+    api --> redis[("Redis")]
+    worker["Worker"] --> pg
+    worker --> ai["Gemini or Claude"]
+    api --> gw{"Approval gateway"}
+    gw -->|approved, payload hash matches| ext["Gmail, Outlook, Slack,<br/>calendars, webhooks"]

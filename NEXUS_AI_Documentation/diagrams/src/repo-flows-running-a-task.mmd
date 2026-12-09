@@ -1,0 +1,25 @@
+sequenceDiagram
+    autonumber
+    actor P as Person
+    participant A as API
+    participant DB as PostgreSQL
+    participant Wk as Worker
+    participant C as Model (Claude or Gemini)
+
+    P->>A: POST /tasks (agent_id, input)
+    A->>DB: Check role, rate limit, monthly token limit
+    A->>DB: Insert task (queued), audit
+    A-->>P: 201 task
+    loop Every poll interval
+        Wk->>DB: Claim a queued task FOR UPDATE SKIP LOCKED, set lease
+    end
+    Wk->>DB: Load agent version, delegates, conversation history
+    loop Until done or max_steps
+        Wk->>C: Model turn with allowed tools
+        C-->>Wk: Text and tool calls
+        Wk->>Wk: Policy decision for each tool call
+        Wk->>DB: Record tool call, run events, token usage
+    end
+    Wk->>DB: Task succeeded or failed
+    P->>A: GET /tasks/{id}/timeline (polled while active)
+    A-->>P: Run events

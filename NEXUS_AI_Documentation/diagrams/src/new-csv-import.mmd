@@ -1,0 +1,19 @@
+sequenceDiagram
+    autonumber
+    actor M as Member
+    participant A as API
+    participant DB as PostgreSQL
+    M->>A: POST /finance/imports?preview=true (CSV body)
+    A->>A: Parse header (date, description, amount, …), validate every row
+    A-->>M: Totals and row errors — nothing written
+    M->>A: POST /finance/imports (same file, preview off)
+    alt Over 1 MB or 5,000 rows
+        A-->>M: 413
+    else Same file already imported (sha256)
+        A-->>M: 409
+    else Any invalid row
+        A-->>M: 422 invalid_import, up to 50 row errors, nothing recorded
+    else All rows valid
+        A->>DB: One transaction: import record + transactions in minor units
+        A-->>M: 201 with counts
+    end

@@ -1,0 +1,8 @@
+stateDiagram-v2
+    [*] --> Active: created from a template or blank (version 1)
+    Active --> Active: edit → new immutable version (n+1)
+    Active --> Disabled: admin disables
+    Disabled --> Active: admin enables
+    Active --> Running: task claimed by a worker
+    Running --> Active: run succeeded, failed or cancelled
+    note right of Disabled: tasks for a disabled agent fail with agent_unavailable

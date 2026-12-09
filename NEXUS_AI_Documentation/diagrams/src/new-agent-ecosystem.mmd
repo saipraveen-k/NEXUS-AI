@@ -1,0 +1,24 @@
+flowchart LR
+    sup["Supervisor<br/>tools: workspace.get_organization,<br/>workspace.list_members + delegate_to_agent"]
+    subgraph specialists["Specialist templates (one runtime, different configuration)"]
+        research["Research<br/>web, knowledge, CRM, finance,<br/>marketing, executive (read)"]
+        sales["Sales<br/>CRM read, interactions,<br/>follow-ups, drafts"]
+        cs["Customer Success<br/>CRM, knowledge, drafts"]
+        mkt["Marketing<br/>campaigns, content drafts"]
+        fin["Finance<br/>summary, budgets,<br/>transactions, receivables"]
+        ops["Operations<br/>health, failures, members"]
+        exe["Executive<br/>cross-module overview"]
+        know["Knowledge<br/>knowledge.search"]
+        comp["Compliance<br/>no tools"]
+    end
+    sup -->|"delegate (depth 0 → 1)"| research
+    sup --> sales
+    sup --> cs
+    sup --> mkt
+    sup --> fin
+    sup --> ops
+    sup --> exe
+    sup --> know
+    sup --> comp
+    classDef live fill:#EDE9FE,stroke:#7C3AED,color:#111827
+    class research,sales live

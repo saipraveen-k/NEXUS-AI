@@ -1,0 +1,28 @@
+flowchart LR
+    person([Person in a browser])
+
+    subgraph nexus["NEXUS AI"]
+        web["Next.js web app<br/>apps/web"]
+        api["FastAPI API<br/>apps/api"]
+        worker["Worker<br/>python -m app.worker"]
+        pg[("PostgreSQL 17<br/>row-level security")]
+        redis[("Redis 8<br/>rate limits, caches")]
+    end
+
+    claude["AI providers<br/>Claude (Anthropic), Gemini (Google)"]
+    providers["Google, Microsoft 365, Slack,<br/>HubSpot, QuickBooks"]
+    hooks["Customer webhook endpoints"]
+    smtp["SMTP server"]
+
+    person -->|HTTPS, cookies| web
+    web -->|"/api/v1 proxy"| api
+    api --> pg
+    api --> redis
+    worker --> pg
+    worker --> redis
+    api -->|agent tests| claude
+    worker -->|agent runs| claude
+    api -->|OAuth, approved actions| providers
+    worker -->|polling, scheduled imports| providers
+    api -->|"signed webhooks (approved)"| hooks
+    api -->|verification, notices| smtp

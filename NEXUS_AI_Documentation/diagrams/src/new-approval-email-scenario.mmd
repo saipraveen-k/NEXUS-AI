@@ -1,0 +1,17 @@
+sequenceDiagram
+    autonumber
+    participant A as Sales Agent run
+    participant G as Approval gateway
+    participant DB as PostgreSQL
+    actor Ad as Admin
+    participant Gm as Gmail API
+    A->>G: gmail.send {to, subject, body} (Level 2)
+    G->>DB: approvals: payload, SHA-256(tool+payload), expires_at (+24 h)
+    G-->>A: "Submitted for approval — NOT sent"
+    Ad->>DB: Reads approval card: recipients, subject, body, hash
+    Ad->>G: approve(payload_hash)
+    G->>G: recompute hash == stored == reviewed?
+    G->>DB: UPDATE … status pending→executing WHERE hash matches RETURNING id
+    G->>Gm: send (Message-ID derived from approval id)
+    Gm-->>G: sent
+    G->>DB: status executed + audit approval.executed

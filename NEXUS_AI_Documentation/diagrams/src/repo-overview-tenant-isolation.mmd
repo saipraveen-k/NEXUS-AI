@@ -1,0 +1,11 @@
+flowchart LR
+    req["Request with<br/>X-Organization-ID"] --> jwt{"Valid access token<br/>and live session?"}
+    jwt -- no --> e401["401"]
+    jwt -- yes --> member{"Member of this<br/>organization?"}
+    member -- no --> e404["404, no hint that it exists"]
+    member -- yes --> mfa{"Organization requires<br/>two-factor and user lacks it?"}
+    mfa -- yes --> e403a["403 two_factor_required"]
+    mfa -- no --> role{"Role high enough<br/>for this route?"}
+    role -- no --> e403b["403"]
+    role -- yes --> tx["Tenant transaction:<br/>SET LOCAL ROLE nexus_app<br/>app.user_id, app.org_id"]
+    tx --> rls[("RLS policies decide<br/>which rows exist")]

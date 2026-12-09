@@ -1,0 +1,8 @@
+flowchart TB
+    sched["Workflow: schedule trigger<br/>every 7 days"] --> step1["Step 1 · Executive Agent<br/>executive.overview (L0)"]
+    step1 --> cond{"previous_contains 'RISK'?"}
+    cond -- yes --> step2["Step 2 · Operations Agent<br/>operations.recent_failures"]
+    cond -- no --> done["Run finished"]
+    step2 --> step3["Step 3 · Sales Agent<br/>drafts.create (L1 → approval)"]
+    step3 --> done
+    note["Illustrative configuration built from implemented triggers,<br/>tools and conditions; not a recorded run"]

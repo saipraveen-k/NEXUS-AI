@@ -1,0 +1,10 @@
+flowchart TB
+    req["Request"] --> mw["Middleware<br/>request id · security headers ·<br/>origin check · 600/min"]
+    mw --> auth["Access token → live session"]
+    auth --> org["X-Organization-ID →<br/>membership (else 404)"]
+    org --> mfa["Org requires 2FA?"]
+    mfa --> role["require_role(minimum)"]
+    role --> tx["tenant_session:<br/>SET LOCAL ROLE nexus_app,<br/>app.user_id, app.org_id"]
+    tx --> svc["Service + RLS-filtered SQL"]
+    svc --> audit["audit.record (on change)"]
+    svc --> resp["JSON (Pydantic) → Zod in browser"]

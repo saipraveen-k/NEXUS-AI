@@ -1,0 +1,7 @@
+flowchart TB
+    facts["Measured figures from all modules<br/>(deterministic SQL)"] --> snap["Fact sheet snapshot<br/>facts_hash = SHA-256"]
+    snap --> task["Task to Executive Agent<br/>with the fact sheet"]
+    task --> text["Briefing text"]
+    text --> check{"Every number in the text<br/>present in the fact sheet?"}
+    check -- yes --> ok["Stored: no unverified numbers"]
+    check -- no --> flag["Stored with unverified_numbers listed<br/>(flagged, not blocked)"]

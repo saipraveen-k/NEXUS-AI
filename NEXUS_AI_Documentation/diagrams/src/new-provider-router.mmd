@@ -1,0 +1,7 @@
+flowchart LR
+    eng["Engine loop<br/>GenerationRequest"] --> router{"ProviderRouter<br/>catalog[model_id].provider"}
+    router -- anthropic --> ant["AnthropicProvider<br/>Messages API, effort,<br/>server tools, refusal fallback"]
+    router -- gemini --> gem["GeminiProvider<br/>OpenAI-compatible endpoint,<br/>schema sanitising, thought signatures,<br/>retry 1 s / 3 s on 5xx"]
+    router -- "no key" --> none["503 provider_not_configured"]
+    ant --> out["GenerationResult<br/>text, tool_uses, usage, stop_reason"]
+    gem --> out

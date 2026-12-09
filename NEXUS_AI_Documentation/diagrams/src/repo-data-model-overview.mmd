@@ -1,0 +1,26 @@
+flowchart LR
+    subgraph identity["Identity and tenancy"]
+        users --- memberships --- organizations
+    end
+    subgraph ai["Agents and runtime"]
+        agents --- tasks --- agent_runs
+    end
+    subgraph gov["Governance"]
+        approvals
+        audit_logs
+    end
+    subgraph biz["Business data"]
+        contacts
+        finance_transactions
+        marketing_content
+        knowledge_documents
+    end
+    subgraph integ["Integrations"]
+        integration_connections
+        workflows
+    end
+    organizations --> ai
+    organizations --> gov
+    organizations --> biz
+    organizations --> integ
+    agent_runs --> approvals

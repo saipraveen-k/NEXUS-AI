@@ -1,0 +1,12 @@
+flowchart TB
+    start([Worker loop]) --> reap{"Half a lease<br/>since last reap?"}
+    reap -- yes --> reapdo["Fail tasks with<br/>expired leases"]
+    reap -- no --> tick
+    reapdo --> tick{"2 s since last<br/>workflow tick?"}
+    tick -- yes --> wf["start_due_schedules<br/>poll_inbound<br/>run_due_syncs<br/>advance_runs"]
+    tick -- no --> claim
+    wf --> claim["Claim a queued task<br/>FOR UPDATE SKIP LOCKED"]
+    claim -- task --> runtask["Run it in a slot,<br/>renewing the lease"]
+    claim -- none --> wait["Wait poll interval"]
+    runtask --> start
+    wait --> start

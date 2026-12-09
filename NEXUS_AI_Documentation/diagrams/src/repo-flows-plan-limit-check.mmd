@@ -1,0 +1,11 @@
+sequenceDiagram
+    participant Svc as Service (create agent, invite, upload...)
+    participant DB as PostgreSQL
+
+    Svc->>DB: pg_advisory_xact_lock(organization, resource)
+    Svc->>DB: Read plan, count existing records
+    alt Count + adding > limit
+        Svc-->>Svc: 403 plan_limit_reached
+    else Room left
+        Svc->>DB: Insert, commit (releases the lock)
+    end

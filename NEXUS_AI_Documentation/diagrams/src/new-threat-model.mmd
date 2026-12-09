@@ -1,0 +1,27 @@
+flowchart LR
+    subgraph threats["Threats"]
+        t1["Cross-tenant read"]
+        t2["Prompt injection via email,<br/>web page or document"]
+        t3["Unauthorized external action"]
+        t4["Replay / double execution"]
+        t5["Token or key theft"]
+        t6["SSRF via webhook URL"]
+        t7["Credential stuffing"]
+    end
+    subgraph controls["Implemented controls"]
+        c1["RLS + 404 on non-membership"]
+        c2["Untrusted-data rules,<br/>fenced trigger data"]
+        c3["Level 2 always needs approval"]
+        c4["Hash-bound, single conditional<br/>UPDATE, idempotency key"]
+        c5["Encryption at rest (Fernet),<br/>hashed refresh tokens"]
+        c6["Public-address check,<br/>private ranges blocked"]
+        c7["Rate limits per email and IP"]
+    end
+    t1 --> c1
+    t2 --> c2
+    t2 --> c3
+    t3 --> c3
+    t4 --> c4
+    t5 --> c5
+    t6 --> c6
+    t7 --> c7

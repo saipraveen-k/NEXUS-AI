@@ -1,0 +1,26 @@
+sequenceDiagram
+    autonumber
+    actor P as Person
+    participant W as Web app
+    participant A as API
+    participant DB as PostgreSQL
+    participant R as Redis
+
+    P->>W: Email and password
+    W->>A: POST /auth/login
+    A->>R: Rate limit check (per address and IP)
+    A->>DB: Verify password hash
+    alt Two-factor is off
+        A->>DB: Create session and refresh token
+        A-->>W: 200 user, sets httpOnly cookies
+    else Two-factor is on
+        A->>DB: Store a 5-minute challenge
+        A-->>W: 200 mfa_required, challenge_token (no cookies)
+        P->>W: 6-digit code or recovery code
+        W->>A: POST /auth/login/mfa
+        A->>DB: Check code, reject replays, at most 5 tries
+        A->>DB: Create session, audit auth.login
+        A-->>W: 200 user, sets cookies
+    end
+    W->>A: GET /users/me
+    A-->>W: Memberships, including require_two_factor per organization

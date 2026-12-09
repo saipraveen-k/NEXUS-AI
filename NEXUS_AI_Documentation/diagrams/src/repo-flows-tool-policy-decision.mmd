@@ -1,0 +1,11 @@
+flowchart TD
+    call["Model asks to call a tool"] --> known{"Tool exists?"}
+    known -- no --> deny1["Deny: unknown tool"]
+    known -- yes --> allowed{"On this agent<br/>version's allowlist?"}
+    allowed -- no --> deny2["Deny: not allowlisted"]
+    allowed -- yes --> level{"Action level"}
+    level -- "0: read" --> run["Run now"]
+    level -- "1: internal" --> auto{"Organization enabled<br/>auto-run for Level 1?"}
+    auto -- yes --> run
+    auto -- no --> appr["Create approval<br/>and tell the model it is pending"]
+    level -- "2: external" --> appr

@@ -1,0 +1,24 @@
+flowchart LR
+    core(("NEXUS AI"))
+    subgraph oauth["OAuth connections (need operator apps)"]
+        g["Google Workspace<br/>Gmail · Calendar"]
+        ms["Microsoft 365<br/>Outlook · Calendar"]
+        sl["Slack"]
+        hs["HubSpot<br/>contacts, deals import"]
+        qb["QuickBooks Online<br/>transactions import"]
+    end
+    wh["Signed outbound webhooks<br/>(HMAC-SHA256)"]
+    inh["Inbound workflow webhook<br/>(secret URL)"]
+    subgraph planned["Planned (not built)"]
+        wa["WhatsApp Business"]
+        xe["Xero · bank feeds"]
+    end
+    core <--> g
+    core <--> ms
+    core <--> sl
+    hs --> core
+    qb --> core
+    core --> wh
+    inh --> core
+    core -.- wa
+    core -.- xe

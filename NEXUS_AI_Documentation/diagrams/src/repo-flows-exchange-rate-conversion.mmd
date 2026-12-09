@@ -1,0 +1,9 @@
+flowchart TD
+    summary["GET /finance/summary<br/>?report_currency=EUR"] --> per["Exact per-currency totals<br/>(always returned)"]
+    per --> each{"For each other currency:<br/>a recorded rate on or before<br/>the period end?"}
+    each -- "yes, direct or inverse" --> conv["Convert in minor units<br/>with half-even rounding"]
+    each -- no --> miss["Add to missing"]
+    conv --> done{"Any missing?"}
+    miss --> done
+    done -- no --> total["converted totals, rates used"]
+    done -- yes --> none["Totals null, complete false,<br/>missing listed"]

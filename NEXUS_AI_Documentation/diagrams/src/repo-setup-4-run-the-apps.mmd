@@ -1,0 +1,7 @@
+flowchart LR
+    browser["Browser<br/>localhost:3000"] --> web["Next.js dev server"]
+    web -->|"/api/v1/* proxy"| api["FastAPI<br/>127.0.0.1:8000"]
+    api --> pg[("PostgreSQL<br/>127.0.0.1:5433")]
+    api --> redis[("Redis<br/>127.0.0.1:6379")]
+    worker["pnpm worker"] --> pg
+    worker --> redis

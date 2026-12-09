@@ -1,0 +1,4 @@
+flowchart LR
+    owner["Owner role<br/>(migrations, API connection)"] -->|"SET LOCAL ROLE"| app["nexus_app<br/>tenant role, RLS applies"]
+    owner -->|"system sessions only:<br/>auth, finding due work"| tables[("Tables")]
+    app -->|"policies on organization_id"| tables

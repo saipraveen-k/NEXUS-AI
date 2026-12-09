@@ -1,0 +1,19 @@
+sequenceDiagram
+    autonumber
+    actor Ad as Admin
+    participant W as Web app
+    participant A as API
+    participant Pr as Provider
+    participant DB as PostgreSQL
+
+    Ad->>W: Connect
+    W->>A: POST /integrations/{provider}/connect
+    A->>DB: Store single-use state and PKCE verifier
+    A-->>W: Authorization URL
+    W->>Pr: Redirect, person grants access
+    Pr->>A: GET /integrations/oauth/{provider}/callback?code&state
+    A->>DB: Consume state (single use)
+    A->>Pr: Exchange code with PKCE verifier
+    Pr-->>A: Access and refresh tokens
+    A->>DB: Store tokens encrypted, audit integration.connected
+    A-->>W: Redirect to Connected Apps

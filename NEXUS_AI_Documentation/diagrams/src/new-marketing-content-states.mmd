@@ -1,0 +1,10 @@
+stateDiagram-v2
+    [*] --> idea
+    idea --> draft
+    draft --> in_review: submit
+    in_review --> approved: approval stores approved_hash = content_hash
+    approved --> draft: channel / title / body edited (hash no longer matches)
+    approved --> scheduled: schedule (needs valid approval)
+    scheduled --> published: recorded as published (no auto-posting)
+    draft --> cancelled
+    published --> [*]

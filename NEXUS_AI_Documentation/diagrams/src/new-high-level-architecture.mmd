@@ -1,0 +1,32 @@
+flowchart TB
+    subgraph users["People"]
+        owner(["Owner / admin"])
+        member(["Member / viewer"])
+    end
+    subgraph web["Next.js web app (apps/web)"]
+        ui["Pages and components<br/>Zod-validated responses"]
+        proxy["/api/v1 same-origin proxy<br/>cookies + X-Organization-ID"]
+    end
+    subgraph api["FastAPI API (apps/api)"]
+        routes["164 routes<br/>auth, roles, tenancy"]
+        services["Business services<br/>CRM, finance, marketing,<br/>knowledge, operations, executive"]
+        gateway{"Approval gateway<br/>payload hash"}
+    end
+    subgraph worker["Worker (python -m app.worker)"]
+        exec["Task executor<br/>agent loop + policy"]
+        wf["Workflows, schedules,<br/>inbound polling, imports"]
+    end
+    pg[("PostgreSQL 17<br/>39 tables, RLS")]
+    redis[("Redis 8<br/>rate limits")]
+    ai["AI providers<br/>Gemini (live) / Claude"]
+    ext["Gmail, Outlook, Slack,<br/>HubSpot, QuickBooks, webhooks"]
+    owner --> ui
+    member --> ui
+    ui --> proxy --> routes --> services --> pg
+    routes --> redis
+    exec --> pg
+    exec --> ai
+    wf --> pg
+    services --> gateway
+    gateway -->|"approved, hash matches"| ext
+    wf -->|"read / import (polled)"| ext

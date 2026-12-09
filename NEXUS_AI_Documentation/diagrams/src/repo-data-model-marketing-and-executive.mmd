@@ -1,0 +1,42 @@
+erDiagram
+    marketing_campaigns ||--o{ marketing_content : contains
+    marketing_content ||--o{ marketing_results : measured
+    tasks ||--o{ marketing_content : "drafted by"
+    tasks ||--o{ executive_reports : "briefing by"
+
+    marketing_campaigns {
+        uuid id PK
+        text name
+        text objective
+        text status
+        bigint budget_minor
+        uuid owner_id FK
+    }
+    marketing_content {
+        uuid id PK
+        uuid campaign_id FK
+        text channel
+        text body
+        text status
+        text content_hash
+        text approved_hash "approval stops matching if edited"
+        timestamptz scheduled_for
+    }
+    marketing_results {
+        uuid id PK
+        uuid content_id FK
+        date period_start
+        date period_end
+        int impressions
+        int clicks
+        int conversions
+        text source "where the numbers came from"
+    }
+    executive_reports {
+        uuid id PK
+        date period_start
+        date period_end
+        jsonb facts "snapshot of measured figures"
+        text facts_hash
+        uuid task_id FK
+    }

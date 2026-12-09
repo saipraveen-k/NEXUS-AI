@@ -1,0 +1,11 @@
+stateDiagram-v2
+    [*] --> pending
+    pending --> executing: approved with matching hash
+    pending --> rejected: admin rejects
+    pending --> expired: past expires_at
+    executing --> executed: tool succeeded
+    executing --> failed: tool failed
+    rejected --> [*]
+    expired --> [*]
+    executed --> [*]
+    failed --> [*]
