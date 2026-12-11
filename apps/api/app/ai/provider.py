@@ -112,6 +112,18 @@ class ProviderError(AppError):
     status_code = 502
     code = "provider_error"
 
+    def __init__(
+        self,
+        message: str,
+        *,
+        details: Any = None,
+        code: str | None = None,
+        upstream_status: int | None = None,
+    ) -> None:
+        super().__init__(message, details=details, code=code)
+        # The provider's own HTTP status, so failures can be told apart. Not sent to clients.
+        self.upstream_status = upstream_status
+
 
 class ModelProvider(Protocol):
     provider_id: str

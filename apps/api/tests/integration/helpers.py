@@ -28,6 +28,11 @@ def create_org(client: TestClient, name: str, **extra: Any) -> dict[str, Any]:
     return body
 
 
+def pin_models(db: Any) -> None:
+    """Make every agent use its own model, as agents did before adaptive routing."""
+    db.execute("UPDATE agent_versions SET routing_mode = 'fixed'")
+
+
 def add_member(db: Any, *, organization_id: str, user_id: str, role: str) -> None:
     """Arrange a membership directly (invitations are a later task)."""
     db.execute(

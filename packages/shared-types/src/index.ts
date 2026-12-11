@@ -7,6 +7,7 @@ export * from "./finance";
 export * from "./governance";
 export * from "./health";
 export * from "./industry";
+export * from "./intelligence";
 export * from "./knowledge";
 export * from "./marketing";
 export * from "./operations";

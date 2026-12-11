@@ -233,6 +233,36 @@ erDiagram
 
 `usage_records` is what the monthly token limit and the usage card count.
 
+### Model routing
+
+See [NAIE](naie.md).
+
+```mermaid
+erDiagram
+    agent_runs ||--o{ model_routing_decisions : "routed by"
+    model_routing_policies ||--o{ model_routing_decisions : "applied in"
+    model_routing_decisions ||--o{ model_execution_attempts : "tried"
+    model_routing_decisions ||--o{ model_budget_reservations : "held"
+    model_routing_decisions {
+        uuid id PK
+        string trigger
+        numeric complexity_score
+        string selected_model_id
+        jsonb candidate_models
+    }
+    model_execution_attempts {
+        uuid id PK
+        string model_id
+        string status
+        numeric estimated_cost_usd
+    }
+    model_budget_reservations {
+        uuid id PK
+        string status
+        numeric actual_usd
+    }
+```
+
 ## Governance
 
 ```mermaid

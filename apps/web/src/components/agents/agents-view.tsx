@@ -105,7 +105,9 @@ export function AgentsView() {
                       </span>
                     </span>
                     <span className="hidden text-right text-xs text-fg-secondary md:block">
-                      {modelName(catalog.data?.models, agent.model_id)}
+                      {agent.routing_mode === "adaptive"
+                        ? "Adaptive model"
+                        : modelName(catalog.data?.models, agent.model_id)}
                       <span className="block text-fg-muted">
                         v{agent.current_version} · {agent.tool_count}{" "}
                         {agent.tool_count === 1 ? "tool" : "tools"} · {agent.effort} effort

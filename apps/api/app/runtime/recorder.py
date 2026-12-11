@@ -12,6 +12,7 @@ from typing import Any
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.ai.catalog import get_model
 from app.ai.provider import TokenUsage
 from app.db.session import tenant_session
 from app.models.agent import UsageRecord
@@ -130,6 +131,7 @@ class Recorder:
         error_message: str | None = None,
         agent_id: uuid.UUID | None = None,
         agent_version: int | None = None,
+        usage_by_model: dict[str, TokenUsage] | None = None,
     ) -> None:
         async with self.session() as session:
             await session.execute(
@@ -137,6 +139,7 @@ class Recorder:
                 .where(AgentRun.id == run_id)
                 .values(
                     status=status,
+                    model_id=model_id,
                     steps=steps,
                     output=output,
                     stop_reason=stop_reason,
@@ -149,7 +152,11 @@ class Recorder:
                     finished_at=_now(),
                 )
             )
-            if usage.total > 0:
+            # One record per model, since a run may use more than one.
+            for used_model, used in (usage_by_model or {model_id: usage}).items():
+                if used.total == 0:
+                    continue
+                spec = get_model(used_model) or get_model(model_id)
                 session.add(
                     UsageRecord(
                         organization_id=self.organization_id,
@@ -157,12 +164,12 @@ class Recorder:
                         agent_version=agent_version,
                         user_id=self.user_id,
                         source="agent_run",
-                        provider="anthropic",
-                        model_id=model_id,
-                        input_tokens=usage.input_tokens,
-                        output_tokens=usage.output_tokens,
-                        cache_read_input_tokens=usage.cache_read_input_tokens,
-                        cache_creation_input_tokens=usage.cache_creation_input_tokens,
+                        provider=spec.provider if spec else "anthropic",
+                        model_id=used_model,
+                        input_tokens=used.input_tokens,
+                        output_tokens=used.output_tokens,
+                        cache_read_input_tokens=used.cache_read_input_tokens,
+                        cache_creation_input_tokens=used.cache_creation_input_tokens,
                     )
                 )
             await session.commit()

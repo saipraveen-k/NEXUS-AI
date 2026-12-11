@@ -23,7 +23,7 @@ from app.ai.provider import (
 from app.core.config import Settings
 from app.db.session import create_engine, create_session_factory
 from app.worker import Worker
-from tests.integration.helpers import add_member, create_org, register
+from tests.integration.helpers import add_member, create_org, pin_models, register
 
 pytestmark = pytest.mark.integration
 
@@ -90,13 +90,14 @@ def run_worker_once(settings: Settings, provider: ScriptedProvider) -> str | Non
 
 
 @pytest.fixture
-def org(make_api: Any) -> dict[str, Any]:
+def org(make_api: Any, db: Any) -> dict[str, Any]:
     api = make_api(model_provider=ScriptedProvider(steps=[]))
     user = register(api, "runner@example.com", full_name="Rita Runner")
     acme = create_org(api, "Acme")
     api.headers["X-Organization-ID"] = acme["id"]
     supervisor = api.post("/api/v1/agents/from-template", json={"agent_type": "supervisor"}).json()
     research = api.post("/api/v1/agents/from-template", json={"agent_type": "research"}).json()
+    pin_models(db)  # adaptive agents are covered by test_naie.py
     return {"api": api, "org": acme, "user": user, "supervisor": supervisor, "research": research}
 
 

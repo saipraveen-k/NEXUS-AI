@@ -7,10 +7,12 @@ Read access: any member. Configuration changes and test runs: admins and owners
 import asyncio
 import time
 import uuid
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, status
+from redis.asyncio import Redis
 from redis.exceptions import RedisError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents import service as agent_service
 from app.ai.catalog import estimate_cost_usd, get_model
@@ -18,6 +20,7 @@ from app.ai.prompts import build_system_prompt
 from app.ai.provider import (
     NO_PROVIDER_MESSAGE,
     GenerationRequest,
+    GenerationResult,
     ModelProvider,
     ProviderError,
     ProviderNotConfiguredError,
@@ -31,11 +34,16 @@ from app.api.deps import (
     RequestContextDep,
     SettingsDep,
     get_rate_limiter,
+    get_redis,
     require_role,
 )
+from app.core.config import Settings
 from app.core.errors import RateLimitedError, ServiceUnavailableError
 from app.core.rate_limit import RateLimiter
 from app.db.session import tenant_session
+from app.intelligence.controller import AgentRouter, RoutedAgent, TaskRouter
+from app.intelligence.failover import RedisCircuitBreaker
+from app.intelligence.store import RoutingStore
 from app.models.organization import MembershipRole
 from app.schemas.agents import (
     AgentCreate,
@@ -66,6 +74,7 @@ def get_model_provider(request: Request) -> ModelProvider:
 
 ProviderDep = Annotated[ModelProvider, Depends(get_model_provider)]
 LimiterDep = Annotated[RateLimiter, Depends(get_rate_limiter)]
+RedisDep = Annotated[Redis, Depends(get_redis)]
 
 
 @router.get("", response_model=list[AgentSummary], responses=error_responses(401, 404))
@@ -206,6 +215,56 @@ async def create_version(
     )
 
 
+async def _route_test_run(
+    runnable: agent_service.RunnableAgent,
+    text: str,
+    system: str,
+    limits: AgentLimits,
+    ctx: OrgContext,
+    factory: async_sessionmaker[AsyncSession],
+    provider: ModelProvider,
+    redis: Redis,
+    settings: Settings,
+) -> AgentRouter:
+    """A test run follows the organization's routing policy and budget, like a real run."""
+    agent, version = runnable.agent, runnable.version
+
+    async def no_timeline(type_: str, message: str, data: dict[str, Any]) -> None:
+        return None
+
+    task_router = await TaskRouter.create(
+        provider=provider,
+        store=RoutingStore(
+            lambda: tenant_session(
+                factory, user_id=ctx.principal.user_id, organization_id=ctx.organization_id
+            ),
+            organization_id=ctx.organization_id,
+            task_id=None,
+        ),
+        breaker=RedisCircuitBreaker(redis),
+        gemini_tier=settings.gemini_billing_tier,
+    )
+    return await task_router.start(
+        RoutedAgent(
+            name=agent.name,
+            agent_type=agent.agent_type.value,
+            model_id=version.model_id,
+            effort=version.effort,
+            temperature=version.temperature,
+            tools=(),  # test runs never use tools
+            max_output_tokens=limits.max_output_tokens,
+            max_steps=1,
+            adaptive=version.routing_mode == "adaptive",
+        ),
+        text=text,
+        system=system,
+        messages=[user_text(text)],
+        tools=[],
+        run_id=None,
+        emit=no_timeline,
+    )
+
+
 @router.post(
     "/{agent_id}/test",
     response_model=AgentTestResult,
@@ -223,6 +282,7 @@ async def test_agent(
     factory: FactoryDep,
     provider: ProviderDep,
     limiter: LimiterDep,
+    redis: RedisDep,
     settings: SettingsDep,
     request_ctx: RequestContextDep,
 ) -> AgentTestResult:
@@ -251,22 +311,31 @@ async def test_agent(
 
     version = runnable.version
     limits = AgentLimits.model_validate(version.limits)
+    system = build_system_prompt(
+        organization_name=runnable.organization_name,
+        agent_name=runnable.agent.name,
+        instructions=version.instructions,
+    )
     request = GenerationRequest(
         model_id=version.model_id,
-        system=build_system_prompt(
-            organization_name=runnable.organization_name,
-            agent_name=runnable.agent.name,
-            instructions=version.instructions,
-        ),
+        system=system,
         messages=[user_text(body.input)],
         max_output_tokens=limits.max_output_tokens,
         effort=version.effort,  # type: ignore[arg-type]  # validated on write
         temperature=version.temperature,
     )
 
+    async def run() -> GenerationResult:
+        if not settings.naie_enabled:
+            return await provider.generate(request)
+        router = await _route_test_run(
+            runnable, body.input, system, limits, ctx, factory, provider, redis, settings
+        )
+        return await router.generate(system=system, messages=request.messages, tools=[])
+
     started = time.perf_counter()
     try:
-        result = await asyncio.wait_for(provider.generate(request), timeout=limits.timeout_seconds)
+        result = await asyncio.wait_for(run(), timeout=limits.timeout_seconds)
     except TimeoutError as exc:
         raise ProviderError(
             f"The agent did not finish within its {limits.timeout_seconds}s limit.",

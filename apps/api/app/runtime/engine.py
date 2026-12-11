@@ -19,7 +19,7 @@ import asyncio
 import json
 import uuid
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -39,6 +39,7 @@ from app.ai.provider import (
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.core.logging import get_logger
+from app.intelligence.controller import AgentRouter, RoutedAgent, TaskRouter
 from app.models.agent import Agent, AgentVersion
 from app.models.task import RunStatus
 from app.runtime.recorder import Recorder
@@ -52,6 +53,7 @@ logger = get_logger("nexus.runtime")
 DELEGATE_TOOL = "delegate_to_agent"
 TOOL_TIMEOUT_SECONDS = 30
 MAX_TOOL_RESULT_CHARS = 20_000
+INVALID_INPUT_PREFIX = "Invalid input:"
 
 
 class RunFailedError(Exception):
@@ -80,6 +82,7 @@ class AgentSpec:
     temperature: float | None
     tools: tuple[str, ...]
     limits: AgentLimits
+    adaptive: bool = False
 
     @classmethod
     def from_models(cls, agent: Agent, version: AgentVersion) -> "AgentSpec":
@@ -95,6 +98,7 @@ class AgentSpec:
             temperature=version.temperature,
             tools=tuple(version.tools),
             limits=AgentLimits.model_validate(version.limits),
+            adaptive=version.routing_mode == "adaptive",
         )
 
 
@@ -112,6 +116,8 @@ class ExecutionContext:
     settings: Settings | None = None
     task_title: str | None = None
     approval_ttl_hours: int = 24
+    # Chooses the model for each agent run. None: every agent calls its configured model directly.
+    routing: TaskRouter | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -174,7 +180,13 @@ async def run_agent(
     )
     await ctx.recorder.event(
         "run.started",
-        f"{spec.name} started (version {spec.version}, {spec.model_id}, {spec.effort} effort)",
+        f"{spec.name} started (version {spec.version}, "
+        + (
+            "adaptive model"
+            if ctx.routing is not None and spec.adaptive
+            else f"{spec.model_id}, {spec.effort} effort"
+        )
+        + ")",
         run_id=run_id,
         data={"agent": spec.name, "depth": depth},
     )
@@ -185,17 +197,11 @@ async def run_agent(
             timeout=spec.limits.timeout_seconds,
         )
     except TimeoutError:
-        await _finish_failed(
-            ctx,
-            spec,
-            run_id,
-            state,
-            "agent_timeout",
-            f"{spec.name} did not finish within {spec.limits.timeout_seconds}s.",
-        )
-        raise RunFailedError(
-            "agent_timeout", f"{spec.name} did not finish within {spec.limits.timeout_seconds}s."
-        ) from None
+        message = f"{spec.name} did not finish within {spec.limits.timeout_seconds}s."
+        if state.best is None:
+            await _finish_failed(ctx, spec, run_id, state, "agent_timeout", message)
+            raise RunFailedError("agent_timeout", message) from None
+        outcome = await _keep_best(ctx, run_id, state.best, message)
     except RunCancelledError:
         await ctx.recorder.finish_run(
             run_id,
@@ -205,14 +211,16 @@ async def run_agent(
             model_id=state.model_id or spec.model_id,
             agent_id=spec.agent_id,
             agent_version=spec.version,
+            usage_by_model=state.usage_by_model,
         )
         raise
-    except RunFailedError as exc:
-        await _finish_failed(ctx, spec, run_id, state, exc.code, exc.message)
-        raise
-    except AppError as exc:  # provider errors, rate limits
-        await _finish_failed(ctx, spec, run_id, state, exc.code, exc.message)
-        raise RunFailedError(exc.code, exc.message) from exc
+    except (RunFailedError, AppError) as exc:  # AppError: provider errors, rate limits, budget
+        if state.best is None:
+            await _finish_failed(ctx, spec, run_id, state, exc.code, exc.message)
+            if isinstance(exc, RunFailedError):
+                raise
+            raise RunFailedError(exc.code, exc.message) from exc
+        outcome = await _keep_best(ctx, run_id, state.best, exc.message)
 
     await ctx.recorder.finish_run(
         run_id,
@@ -224,6 +232,7 @@ async def run_agent(
         stop_reason=state.stop_reason,
         agent_id=spec.agent_id,
         agent_version=spec.version,
+        usage_by_model=state.usage_by_model,
     )
     await ctx.recorder.event(
         "run.finished",
@@ -245,6 +254,22 @@ class _RunState:
     usage: TokenUsage = field(default_factory=TokenUsage)
     model_id: str | None = None
     stop_reason: str | None = None
+    usage_by_model: dict[str, TokenUsage] = field(default_factory=dict)
+    # The best answer so far while a stronger model has another try, and its check score.
+    best: RunOutcome | None = None
+    best_score: int = -1
+
+
+async def _keep_best(
+    ctx: ExecutionContext, run_id: uuid.UUID, best: RunOutcome, problem: str
+) -> RunOutcome:
+    """The second attempt failed, so the first model's answer stands."""
+    await ctx.recorder.event(
+        "run.warning",
+        f"The stronger model couldn't finish ({problem}) The first answer was kept.",
+        run_id=run_id,
+    )
+    return best
 
 
 async def _finish_failed(
@@ -265,6 +290,7 @@ async def _finish_failed(
         error_message=message,
         agent_id=spec.agent_id,
         agent_version=spec.version,
+        usage_by_model=state.usage_by_model,
     )
     await ctx.recorder.event(
         "run.failed", f"{spec.name} failed: {message}", run_id=run_id, data={"code": code}
@@ -295,23 +321,32 @@ async def _loop(
         instructions=spec.instructions,
     )
     messages: list[Message] = [*history, user_text(input_text)]
+    router = await _start_routing(
+        ctx, spec, run_id, input_text, system, messages, tools, can_delegate
+    )
 
     while state.steps < spec.limits.max_steps:
         if await ctx.is_cancelled():
             raise RunCancelledError
         state.steps += 1
-        result = await ctx.provider.generate(
-            GenerationRequest(
-                model_id=spec.model_id,
-                system=system,
-                messages=messages,
-                max_output_tokens=spec.limits.max_output_tokens,
-                effort=spec.effort,  # type: ignore[arg-type]  # validated when the version was saved
-                temperature=spec.temperature,
-                tools=tools,
+        if router is not None:
+            result = await router.generate(system=system, messages=messages, tools=tools)
+        else:
+            result = await ctx.provider.generate(
+                GenerationRequest(
+                    model_id=spec.model_id,
+                    system=system,
+                    messages=messages,
+                    max_output_tokens=spec.limits.max_output_tokens,
+                    effort=spec.effort,  # type: ignore[arg-type]  # validated when saved
+                    temperature=spec.temperature,
+                    tools=tools,
+                )
             )
-        )
         state.usage = state.usage + result.usage
+        state.usage_by_model[result.model_id] = (
+            state.usage_by_model.get(result.model_id, TokenUsage()) + result.usage
+        )
         state.model_id = result.model_id
         state.stop_reason = result.stop_reason
         await ctx.recorder.event(
@@ -364,6 +399,12 @@ async def _loop(
                 for tool_use in result.tool_uses
             ]
             messages.append({"role": "user", "content": tool_results})
+            if router is not None:
+                invalid = [
+                    r["is_error"] and r["content"].startswith(INVALID_INPUT_PREFIX)
+                    for r in tool_results
+                ]
+                await router.tools_finished(messages, all_invalid=all(invalid))
             continue
 
         if result.stop_reason == "refusal":
@@ -379,11 +420,63 @@ async def _loop(
                 f"({spec.limits.max_output_tokens:,} tokens).",
                 run_id=run_id,
             )
-        return RunOutcome(text=result.text, usage=state.usage, model_id=result.model_id)
+        outcome = RunOutcome(text=result.text, usage=state.usage, model_id=result.model_id)
+        if router is None:
+            return outcome
+        # Of two answers, the later (stronger) model's wins a tie.
+        if router.score >= state.best_score:
+            best_so_far, best_score = outcome, router.score
+        else:
+            assert state.best is not None  # noqa: S101 - best_score is only set with it
+            best_so_far, best_score = state.best, state.best_score
+        if not await router.wants_another_try(messages):
+            return replace(best_so_far, usage=state.usage)
+        if best_so_far.text.strip():
+            state.best, state.best_score = best_so_far, best_score
 
     raise RunFailedError(
         "max_steps_exceeded",
         f"{spec.name} used all {spec.limits.max_steps} steps without finishing.",
+    )
+
+
+async def _start_routing(
+    ctx: ExecutionContext,
+    spec: AgentSpec,
+    run_id: uuid.UUID,
+    input_text: str,
+    system: str,
+    messages: list[Message],
+    tools: list[dict[str, Any]],
+    can_delegate: bool,
+) -> AgentRouter | None:
+    if ctx.routing is None:
+        return None
+
+    async def emit(type_: str, message: str, data: dict[str, Any]) -> None:
+        await ctx.recorder.event(type_, message, run_id=run_id, data=data)
+
+    levels = [int(tool.level) for name in spec.tools if (tool := ctx.registry.get(name))]
+    return await ctx.routing.start(
+        RoutedAgent(
+            name=spec.name,
+            agent_type=spec.agent_type.value,
+            model_id=spec.model_id,
+            effort=spec.effort,
+            temperature=spec.temperature,
+            tools=spec.tools,
+            max_output_tokens=spec.limits.max_output_tokens,
+            max_steps=spec.limits.max_steps,
+            adaptive=spec.adaptive,
+            max_tool_level=max(levels, default=0),
+            can_delegate=can_delegate,
+        ),
+        text=input_text,
+        system=system,
+        messages=messages,
+        tools=tools,
+        run_id=run_id,
+        emit=emit,
     )
 
 
@@ -429,7 +522,7 @@ async def _handle_tool_use(
     try:
         args = tool.input_model.model_validate(tool_use.input)
     except ValidationError as exc:
-        error = f"Invalid input: {exc.errors()[0].get('msg', 'validation failed')}"
+        error = f"{INVALID_INPUT_PREFIX} {exc.errors()[0].get('msg', 'validation failed')}"
         await ctx.recorder.tool_call(
             run_id=run_id,
             tool_name=tool_name,

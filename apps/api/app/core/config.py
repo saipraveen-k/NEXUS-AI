@@ -102,6 +102,11 @@ class Settings(BaseSettings):
     # Google Gemini through its OpenAI-compatible endpoint (free tier available).
     gemini_api_key: SecretStr | None = None
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
+    # Free-tier Gemini content may be reviewed and used by Google; organizations can forbid it.
+    # Set to "paid" only if billing is enabled for the key's Google project.
+    gemini_billing_tier: Literal["free", "paid"] = "free"
+    # Adaptive model routing. Off: every agent uses its configured model, as before.
+    naie_enabled: bool = True
     ai_request_timeout_seconds: float = Field(default=120, gt=0, le=900)
     agent_test_runs_per_hour: int = Field(default=30, ge=1)
 

@@ -107,9 +107,10 @@ flowchart TB
 | Agent runtime    | `apps/api/app/runtime`      | Task execution, tool loop, delegation, workflows, inbound triggers    |
 | Tools            | `apps/api/app/tools`        | Tool specs with action levels, registry and the policy engine         |
 | Model access     | `apps/api/app/ai`           | Model catalog and the provider router (Claude, Gemini)                |
+| Model routing    | `apps/api/app/intelligence` | [NAIE](naie.md): chooses the model, budgets, failover, escalation     |
 | Integrations     | `apps/api/app/integrations` | OAuth framework, provider catalog, signed outbound webhooks           |
 | Worker           | `apps/api/app/worker.py`    | Claims tasks, advances workflows, polls inboxes, runs scheduled syncs |
-| Database         | `apps/api/migrations`       | Alembic revisions 0001–0020, including every RLS policy               |
+| Database         | `apps/api/migrations`       | Alembic revisions 0001–0022, including every RLS policy               |
 
 `services/agent-runtime`, `services/workers` and `packages/agent-contracts` are placeholders. The
 runtime and worker live in `apps/api`, so they share models, policies and tests with the API.
@@ -184,7 +185,7 @@ Roles, from most to least privileged: `owner`, `admin`, `member`, `viewer`.
 flowchart LR
     task["Task"] --> exec["Executor<br/>loads agent version,<br/>delegates, history"]
     exec --> engine["Engine loop<br/>model turn, tool calls"]
-    engine --> provider["Provider router<br/>Claude or Gemini"]
+    engine --> naie["NAIE<br/>chooses the model"] --> provider["Provider router<br/>Claude or Gemini"]
     engine --> policy{"Policy engine"}
     policy -- "Level 0 read" --> run["Run the tool"]
     policy -- "Level 1 internal" --> l1{"Organization allows<br/>auto-run?"}
@@ -205,6 +206,8 @@ flowchart LR
   delegate further.
 - **Untrusted content**: documents, emails, web pages and trigger payloads reach the model fenced
   and labelled as data. They can't change policies or tool permissions.
+- **Model choice**: [NAIE](naie.md) picks a model for each agent run, within the organization's
+  policy and budget. Agents set to a fixed model keep it.
 - **Plan limits**: model calls stop once the organization's monthly token limit is reached.
 
 ## Background worker

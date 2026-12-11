@@ -132,6 +132,7 @@ class AnthropicProvider:
             logger.error("ai.provider_status_error", status=exc.status_code)
             raise ProviderError(
                 f"Claude returned an error (HTTP {exc.status_code}). Try again later.",
+                upstream_status=exc.status_code,
             ) from exc
         except anthropic.APITimeoutError as exc:
             raise ProviderError("Claude did not respond in time.", code="provider_timeout") from exc

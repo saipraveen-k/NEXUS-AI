@@ -43,6 +43,8 @@ The application never connects as a superuser or a `BYPASSRLS` role in productio
 | `0018`   | Plans: `organizations.plan` (free, team or business; existing organizations on free) |
 | `0019`   | Exchange rates recorded by people, used to convert finance totals                    |
 | `0020`   | Scheduled HubSpot and QuickBooks imports                                             |
+| `0021`   | Adaptive model routing: policies, decisions, attempts, budget holds                  |
+| `0022`   | Routing policies protect sensitive tasks by default                                  |
 
 ## Backups
 

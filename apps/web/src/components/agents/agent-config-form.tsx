@@ -53,8 +53,8 @@ const LIMIT_FIELDS: Array<{
 ];
 
 function toFormValues(agent: AgentDetail): FormValues {
-  const { instructions, model_id, effort, temperature, tools, limits } = agent.config;
-  return { instructions, model_id, effort, temperature, tools, limits, change_note: "" };
+  const { change_note: _note, ...config } = agent.config;
+  return { ...agentConfigSchema.parse(config), change_note: "" };
 }
 
 export function AgentConfigForm({
@@ -85,7 +85,10 @@ export function AgentConfigForm({
 
   useEffect(() => reset(toFormValues(agent)), [agent, reset]);
 
-  const [modelId, effort, tools] = useWatch({ control, name: ["model_id", "effort", "tools"] });
+  const [modelId, effort, tools, routingMode] = useWatch({
+    control,
+    name: ["model_id", "effort", "tools", "routing_mode"],
+  });
   const model = catalog.models.find((m) => m.id === modelId);
 
   // Keep effort valid when the model changes.
@@ -236,8 +239,27 @@ export function AgentConfigForm({
           </CardHeader>
           <CardContent className="space-y-4">
             <Field
+              id="routing_mode"
+              label="Model selection"
+              hint={
+                routingMode === "adaptive"
+                  ? "NEXUS picks a model for each task, and may switch if one fails."
+                  : "This agent always uses the model below."
+              }
+            >
+              <Select
+                {...fieldControlProps("routing_mode", undefined, true)}
+                disabled={readOnly}
+                {...register("routing_mode")}
+              >
+                <option value="adaptive">Adaptive</option>
+                <option value="fixed">Fixed model</option>
+              </Select>
+            </Field>
+
+            <Field
               id="model_id"
-              label="Model"
+              label={routingMode === "adaptive" ? "Preferred model" : "Model"}
               error={errors.model_id?.message}
               hint={
                 model

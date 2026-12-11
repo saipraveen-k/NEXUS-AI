@@ -93,6 +93,25 @@ Tokens are **never** returned in response bodies. `/users/me` includes `email_ve
 | `GET /ai/catalog`         | signed in | `{provider, providers, models, tools, templates}`. `providers` has one entry per supported provider (`anthropic`, `gemini`) with `configured`, `reachable` (last check) and `detail`; `provider` summarizes them. Each model has a `provider`. |
 | `POST /ai/provider/check` | admin+    | Verifies each configured key by listing models (spends no tokens). Returns the summary; cached for 5 minutes.                                                                                                                                  |
 
+## AI intelligence
+
+Adaptive model routing ([NAIE](../architecture/naie.md)). Organization-scoped with
+`X-Organization-ID`; paths start with `/ai/intelligence`.
+
+| Method & path                                      | Role   | Result                                                                                          |
+| -------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------- |
+| `GET /status`                                      | member | Whether routing is on, connected providers, the active policy and budget                        |
+| `GET /models`                                      | member | Each model's capabilities, ratings, prices and whether it can be used now                       |
+| `GET /policies`                                    | member | Policies, active one first                                                                      |
+| `POST /policies`                                   | admin+ | **201**. Making it active replaces the current one. Audited                                     |
+| `PATCH /policies/{id}`                             | admin+ | Body `{expected_version, changes}`. **409** `policy_changed` if someone else edited it. Audited |
+| `GET /decisions?limit=&before=&model_id=&trigger=` | member | Routing history, newest first                                                                   |
+| `GET /decisions/{id}`                              | member | One decision: analysis, every candidate, attempts                                               |
+| `GET /metrics?days=`                               | member | Measured results per model, 1 to 90 days                                                        |
+| `POST /preview`                                    | admin+ | What routing would choose for a task. Calls no model and saves nothing                          |
+
+Agent runs can also fail with **409** `no_eligible_model` or **403** `ai_budget_exceeded`.
+
 ## Agents
 
 All agent endpoints are organization-scoped with `X-Organization-ID`. Members can read; admins and

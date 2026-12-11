@@ -72,6 +72,7 @@ Delivery is phase by phase and task by task. Module `phase` values in
 | Billing (payment provider, self-serve plan changes)                                                                       | Planned                                    |
 | Two-factor sign-in (authenticator app, recovery codes)                                                                    | **Done**                                   |
 | Organization-enforced two-factor; signed-in devices with sign-out; audit log CSV export                                   | **Done**                                   |
+| Adaptive model routing between Gemini and Claude ([NAIE](naie.md))                                                        | **Done** (live trial pending)              |
 | SSO (SAML/OIDC), advanced RBAC                                                                                            | Planned                                    |
 | Industry packs (agents and workflows); backup, restore and restore-drill scripts                                          | **Done**                                   |
 | Envelope encryption with a KMS                                                                                            | Planned                                    |

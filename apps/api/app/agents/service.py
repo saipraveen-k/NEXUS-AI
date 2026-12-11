@@ -57,6 +57,7 @@ def _version_row(
         temperature=config.temperature,
         tools=config.tools,
         limits=config.limits.model_dump(),
+        routing_mode=config.routing_mode,
         change_note=note,
         created_by_id=user_id,
     )
@@ -80,6 +81,7 @@ async def list_agents(session: AsyncSession) -> list[AgentSummary]:
             model_id=version.model_id,
             effort=version.effort,
             tool_count=len(version.tools),
+            routing_mode=version.routing_mode,
         )
         for agent, version in rows
     ]
@@ -181,6 +183,7 @@ async def create_from_template(
             model_id=model_id,
             effort=effort,
             tools=tools,
+            routing_mode="adaptive",
         ),
     )
     return await create_agent(
@@ -271,7 +274,15 @@ async def create_version(
 
 
 def _changed_fields(old: AgentVersion, new: AgentVersion) -> set[str]:
-    fields = ("instructions", "model_id", "effort", "temperature", "tools", "limits")
+    fields = (
+        "instructions",
+        "model_id",
+        "effort",
+        "temperature",
+        "tools",
+        "limits",
+        "routing_mode",
+    )
     return {f for f in fields if getattr(old, f) != getattr(new, f)}
 
 
@@ -313,6 +324,7 @@ async def record_test_run(
     ctx: "RequestContext",
 ) -> None:
     agent, version = runnable.agent, runnable.version
+    answered = get_model(result.model_id)
     session.add(
         UsageRecord(
             organization_id=agent.organization_id,
@@ -320,7 +332,7 @@ async def record_test_run(
             agent_version=version.version,
             user_id=user_id,
             source="agent_test_run",
-            provider=version.model_provider,
+            provider=answered.provider if answered else version.model_provider,
             model_id=result.model_id,
             input_tokens=result.usage.input_tokens,
             output_tokens=result.usage.output_tokens,

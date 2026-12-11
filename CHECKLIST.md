@@ -1,36 +1,36 @@
 # NEXUS AI project checklist
 
 Last full check: **2026-12-05**, on Windows 11 with Docker Desktop (PostgreSQL 17 + pgvector,
-Redis 8, Mailpit). The automated checks in §1 were run again on **2026-12-08**, except the web
-production build and `pnpm install --frozen-lockfile` (last run 2026-12-05). Items left open are
+Redis 8, Mailpit). The automated checks in §1 were run again on **2026-12-11**, except
+`pnpm install --frozen-lockfile` (2026-12-05), the diagrams, and the restore drill (2026-12-08). Items left open are
 either planned work or steps only the operator can do.
 
 ```mermaid
 pie showData
     title Roadmap rows (docs/architecture/roadmap.md)
-    "Done" : 39
+    "Done" : 40
     "Planned" : 9
 ```
 
 ## 1. Automated checks
 
-| Check                                        | Command                                             | Result                      |
-| -------------------------------------------- | --------------------------------------------------- | --------------------------- |
-| API lint                                     | `ruff check app tests`                              | ✅ Passed                   |
-| API formatting                               | `ruff format --check app tests`                     | ✅ 192 files                |
-| API types (strict)                           | `mypy app tests`                                    | ✅ 192 files, no issues     |
-| API unit tests                               | `pytest tests/unit`                                 | ✅ 173 passed               |
-| API full suite (unit + integration, real DB) | `RUN_INTEGRATION_TESTS=1 pytest`                    | ✅ 341 passed in 2 min 45 s |
-| Web types                                    | `tsc --noEmit`                                      | ✅ Passed                   |
-| Web lint                                     | `eslint src`                                        | ✅ Passed                   |
-| Web tests                                    | `vitest run`                                        | ✅ 152 passed (25 files)    |
-| Shared types: types and tests                | `tsc --noEmit`, `vitest run`                        | ✅ 43 passed (11 files)     |
-| Web production build                         | `next build`                                        | ✅ Compiled, no warnings    |
-| Repo-wide formatting (as CI runs it)         | `pnpm format:check`                                 | ✅ Passed                   |
-| Lockfiles match (as CI installs)             | `uv lock --check`, `pnpm install --frozen-lockfile` | ✅ Up to date               |
-| Database at latest migration                 | `alembic current` vs `alembic heads`                | ✅ 0020 = head              |
-| Mermaid diagrams render                      | Rendered with Mermaid 11 in a browser               | ✅ 32 of 32                 |
-| Restore drill                                | `scripts/backup-drill.sh` (2026-12-08)              | ✅ 4 of 4 checks, 40 tables |
+| Check                                        | Command                                             | Result                         |
+| -------------------------------------------- | --------------------------------------------------- | ------------------------------ |
+| API lint                                     | `ruff check .`                                      | ✅ Passed                      |
+| API formatting                               | `ruff format --check .`                             | ✅ 221 files                   |
+| API types (strict)                           | `mypy`                                              | ✅ 218 files, no issues        |
+| API unit tests                               | `pytest tests/unit`                                 | ✅ 272 passed                  |
+| API full suite (unit + integration, real DB) | `RUN_INTEGRATION_TESTS=1 pytest`                    | ✅ 523 passed, then 1 new test |
+| Web types                                    | `tsc --noEmit`                                      | ✅ Passed                      |
+| Web lint                                     | `eslint src`                                        | ✅ Passed                      |
+| Web tests                                    | `vitest run`                                        | ✅ 181 passed (26 files)       |
+| Shared types: types and tests                | `tsc --noEmit`, `vitest run`                        | ✅ 43 passed (11 files)        |
+| Web production build                         | `next build`                                        | ✅ Compiled, no warnings       |
+| Repo-wide formatting (as CI runs it)         | `pnpm format:check`                                 | ✅ Passed                      |
+| Lockfiles match (as CI installs)             | `uv lock --check`, `pnpm install --frozen-lockfile` | ✅ Up to date                  |
+| Database at latest migration                 | `alembic current` vs `alembic heads`                | ✅ 0022 = head                 |
+| Mermaid diagrams render                      | Rendered with Mermaid 11 in a browser               | ✅ 32 of 32                    |
+| Restore drill                                | `scripts/backup-drill.sh` (2026-12-08)              | ✅ 4 of 4 checks, 40 tables    |
 
 Not run: dependency vulnerability audits (`pnpm audit`, `pip-audit`), load testing, and a
 penetration test.
@@ -43,8 +43,8 @@ These are the non-negotiable rules from the project brief, with how each was ver
       (only help text telling admins to set `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` on the server); no
       `NEXT_PUBLIC_` variables; no key-shaped strings in tracked files; only `.env.example` is
       tracked and `.env` is git-ignored.
-- [x] **Every business operation is organization-scoped.** 33 tables have `organization_id`; all
-      of them have row-level security (35 tables with RLS, 112 policies).
+- [x] **Every business operation is organization-scoped.** 37 tables have `organization_id`; all
+      of them have row-level security (39 tables with RLS, 122 policies).
 - [x] **Tenant isolation never relies on the frontend.** The tenant role `nexus_app` is not a
       superuser and has no `BYPASSRLS`. The five tables without RLS (sign-in sessions, refresh
       tokens, email tokens, two-factor secrets, `alembic_version`) have no grants for that role.
@@ -117,6 +117,9 @@ These are the non-negotiable rules from the project brief, with how each was ver
 - [x] Signed-in devices and sign-out; audit log CSV export
 - [x] Industry packs for agents and workflows
 - [x] Backup, restore and restore-drill scripts
+- [x] Adaptive model routing ([NAIE](docs/architecture/naie-status.md)), tested with mocked models
+- [x] Adaptive model routing: six small live Gemini calls passed (2026-12-11)
+- [ ] Adaptive model routing verified with live Claude calls and a full agent task
 - [ ] Billing through a payment provider (plans are changed by an operator command today)
 - [ ] SSO (SAML/OIDC) and advanced RBAC
 - [ ] Envelope encryption with a KMS
@@ -129,7 +132,7 @@ These are the non-negotiable rules from the project brief, with how each was ver
 - [x] [API reference](docs/api/README.md) and [security controls](docs/security/README.md)
 - [x] [Development setup](docs/development/setup.md) with all settings
 - [x] [Backup and restore](docs/operations/backup-and-restore.md)
-- [x] [Database](database/README.md) with all 20 migrations
+- [x] [Database](database/README.md) with all 22 migrations
 - [x] [Roadmap](docs/architecture/roadmap.md) matches what is built
 
 ## 5. Before going to production
@@ -140,6 +143,8 @@ These need the operator's accounts, secrets or infrastructure, so they are not d
       `CREDENTIALS_ENCRYPTION_KEY` (the development key is refused outside development)
 - [ ] Set `GEMINI_API_KEY` (paid tier for real customer data) and/or `ANTHROPIC_API_KEY` on the API
       and worker
+- [ ] Check the routing policy and set `GEMINI_BILLING_TIER`
+      ([adaptive routing](docs/operations/naie.md))
 - [ ] Configure SMTP (`SMTP_*`, `EMAIL_FROM`) so verification and reset emails are delivered
 - [ ] Set `PUBLIC_WEB_URL`, `PUBLIC_API_URL` and `CORS_ALLOWED_ORIGINS` to the real domains, behind
       HTTPS
@@ -176,8 +181,8 @@ These need the operator's accounts, secrets or infrastructure, so they are not d
 
 ## 7. Repository state
 
-- [ ] **Commit the work.** 120 changes are uncommitted (74 modified, 46 new files). Nothing was
-      committed by Claude.
+- [ ] **Commit the work.** The adaptive routing changes are uncommitted. Nothing was committed by
+      Claude.
 - [x] `.env`, `backups/` and build output are git-ignored
 - [x] No `TODO` or `FIXME` markers in application code
 - [x] CI (`.github/workflows/ci.yml`) runs the same checks as section 1 on every push

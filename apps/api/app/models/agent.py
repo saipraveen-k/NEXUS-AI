@@ -62,6 +62,8 @@ class AgentVersion(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     temperature: Mapped[float | None] = mapped_column(Float)
     tools: Mapped[list[str]] = mapped_column(JSONB)
     limits: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    # adaptive: NAIE may choose another permitted model. fixed: always model_id.
+    routing_mode: Mapped[str] = mapped_column(String(10), default="fixed", server_default="fixed")
     change_note: Mapped[str | None] = mapped_column(String(300))
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")

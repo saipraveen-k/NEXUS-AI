@@ -30,6 +30,12 @@ from app.models.integration import (
     IntegrationSync,
     IntegrationSyncSchedule,
 )
+from app.models.intelligence import (
+    ModelBudgetReservation,
+    ModelExecutionAttempt,
+    ModelRoutingDecision,
+    ModelRoutingPolicy,
+)
 from app.models.invitation import Invitation
 from app.models.knowledge import DocumentStatus, KnowledgeChunk, KnowledgeDocument
 from app.models.marketing import (
@@ -88,6 +94,10 @@ __all__ = [
     "KnowledgeDocument",
     "Membership",
     "MembershipRole",
+    "ModelBudgetReservation",
+    "ModelExecutionAttempt",
+    "ModelRoutingDecision",
+    "ModelRoutingPolicy",
     "Organization",
     "Referral",
     "ReferralDirection",

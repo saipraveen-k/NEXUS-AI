@@ -5,3 +5,9 @@ dist
 coverage
 pnpm-lock.yaml
 apps/api
+
+# Generated documents, and other checkouts
+NEXUS_AI_Documentation
+NEXUS_AI_Documentation_Source
+.claude/worktrees
+.github/modernize

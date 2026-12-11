@@ -12,6 +12,7 @@ from app.api.v1.routes import (
     finance,
     health,
     integrations,
+    intelligence,
     knowledge,
     marketing,
     operations,
@@ -31,6 +32,7 @@ api_router.include_router(users.router)
 api_router.include_router(organizations.router)
 api_router.include_router(audit_logs.router)
 api_router.include_router(ai.router)
+api_router.include_router(intelligence.router)
 api_router.include_router(agents.router)
 api_router.include_router(tasks.router)
 api_router.include_router(approvals.router)

@@ -209,7 +209,9 @@ def _error_for(response: httpx2.Response, model_id: str) -> Exception:
             "the agent to another Gemini model.",
             code="provider_overloaded",
         )
-    return ProviderError(f"Gemini returned an error (HTTP {status}). Try again later.")
+    return ProviderError(
+        f"Gemini returned an error (HTTP {status}). Try again later.", upstream_status=status
+    )
 
 
 def _error_text(response: httpx2.Response) -> str:

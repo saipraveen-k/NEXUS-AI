@@ -60,6 +60,8 @@ def unit_settings(**overrides: object) -> Settings:
         "allow_private_webhook_targets": False,
         "anthropic_api_key": None,
         "gemini_api_key": None,
+        "gemini_billing_tier": "free",
+        "naie_enabled": True,
         "smtp_host": None,
         "smtp_security": "starttls",
         "email_from": None,
@@ -113,6 +115,10 @@ def integration_settings(**overrides: object) -> Settings:
 
 
 TABLES_TO_TRUNCATE = (
+    "model_budget_reservations",
+    "model_execution_attempts",
+    "model_routing_decisions",
+    "model_routing_policies",
     "user_mfa",
     "user_tokens",
     "integration_syncs",

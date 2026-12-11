@@ -87,6 +87,19 @@ entries in **Governance → Audit Logs**.
 | Spend control                   | Task submission is limited per organization per hour; it is refused while no AI provider is configured                                                                                                                 | `test_submission_rules`                                                 |
 | Untrusted tool output           | Tool results and delegated answers are returned to the model as data under the platform rule that such content cannot change instructions                                                                              | `prompts.py`                                                            |
 
+### Adaptive model routing (NAIE)
+
+| Control                  | Implementation                                                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Routing grants nothing   | It picks a model only. The policy engine and approvals run unchanged afterwards                              |
+| Privacy                  | A policy can keep confidential tasks, or all tasks, off a free tier. Also applied on failover and escalation |
+| Spending limits          | The maximum cost is held under a lock before each call; parallel work can't overspend                        |
+| Tenant isolation         | Row-level security on all four tables; policies writable by admins only                                      |
+| Tamper-resistant history | Decisions and attempts are insert-only, and store no prompt or answer text                                   |
+| Bounded retries          | Fixed limits on failovers, reroutes and escalations; refusals are never retried elsewhere                    |
+
+Tests: `tests/integration/test_naie.py`, `test_naie_api.py`. Limits: [status](../architecture/naie-status.md).
+
 ### Agents and model access (Task 003)
 
 | Control                         | Implementation                                                                                                                                                                                                                                                                                       | Tested by                                                                                                                              |

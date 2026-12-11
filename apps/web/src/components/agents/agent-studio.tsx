@@ -109,8 +109,10 @@ export function AgentStudio({ agentId }: { agentId: string }) {
             </div>
             <p className="text-sm text-fg-secondary">{data.description}</p>
             <p className="text-xs text-fg-muted">
-              {modelName(catalog.data.models, data.config.model_id)} · {data.config.effort} effort ·
-              updated {formatDateTime(data.updated_at)}
+              {data.config.routing_mode === "adaptive"
+                ? "Adaptive model"
+                : modelName(catalog.data.models, data.config.model_id)}{" "}
+              · {data.config.effort} effort · updated {formatDateTime(data.updated_at)}
             </p>
           </div>
         </div>

@@ -30,7 +30,13 @@ from app.ai.provider import ModelProvider
 from app.ai.router import build_model_provider
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, get_logger
+from app.db.redis import create_redis
 from app.db.session import create_engine, create_session_factory, system_session
+from app.intelligence.failover import (
+    CircuitBreaker,
+    MemoryCircuitBreaker,
+    RedisCircuitBreaker,
+)
 from app.models.governance import Approval, ApprovalStatus
 from app.models.task import Task, TaskStatus
 from app.runtime.executor import execute_task
@@ -56,8 +62,10 @@ class Worker:
         poll_interval: float = 1.0,
         worker_id: str | None = None,
         settings: Settings | None = None,
+        breaker: CircuitBreaker | None = None,
     ) -> None:
         self.settings = settings
+        self.breaker = breaker or MemoryCircuitBreaker()
         self.factory = factory
         self.provider = provider
         self.registry = registry
@@ -150,6 +158,7 @@ class Worker:
                 provider=self.provider,
                 registry=self.registry,
                 settings=self.settings,
+                breaker=self.breaker,
             )
         finally:
             renewer.cancel()
@@ -234,6 +243,7 @@ class Worker:
 async def _main(settings: Settings) -> None:
     engine = create_engine(settings.database_url)
     provider = build_model_provider(settings)
+    redis = create_redis(settings.redis_url, timeout_seconds=settings.health_check_timeout_seconds)
     worker = Worker(
         factory=create_session_factory(engine),
         provider=provider,
@@ -241,6 +251,7 @@ async def _main(settings: Settings) -> None:
         lease_seconds=settings.task_lease_seconds,
         poll_interval=settings.worker_poll_interval_seconds,
         settings=settings,
+        breaker=RedisCircuitBreaker(redis),
     )
     loop = asyncio.get_running_loop()
     # Windows has no loop signal handlers; there, Ctrl+C raises KeyboardInterrupt instead.
@@ -251,6 +262,7 @@ async def _main(settings: Settings) -> None:
         await worker.run_forever()
     finally:
         await provider.aclose()
+        await redis.aclose()
         await engine.dispose()
 
 

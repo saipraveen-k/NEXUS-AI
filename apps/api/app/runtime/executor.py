@@ -11,6 +11,9 @@ from app.ai.provider import Message, ModelProvider
 from app.core.config import Settings
 from app.core.logging import get_logger
 from app.db.session import system_session
+from app.intelligence.controller import TaskRouter
+from app.intelligence.failover import CircuitBreaker, MemoryCircuitBreaker
+from app.intelligence.store import RoutingStore
 from app.models.agent import Agent, AgentStatus, AgentVersion
 from app.models.organization import Organization
 from app.models.task import AgentRun, Task, TaskStatus
@@ -70,6 +73,7 @@ async def execute_task(
     provider: ModelProvider,
     registry: ToolRegistry,
     settings: Settings | None = None,
+    breaker: CircuitBreaker | None = None,
 ) -> TaskStatus:
     async with system_session(factory) as session:
         task = await session.scalar(select(Task).where(Task.id == task_id))
@@ -139,7 +143,19 @@ async def execute_task(
                 await s.scalar(select(Task.cancel_requested_at).where(Task.id == task_id))
             ) is not None
 
+    routing: TaskRouter | None = None
+    if settings is None or settings.naie_enabled:
+        routing = await TaskRouter.create(
+            provider=provider,
+            store=RoutingStore(
+                recorder.session, organization_id=task.organization_id, task_id=task.id
+            ),
+            breaker=breaker or MemoryCircuitBreaker(),
+            gemini_tier=settings.gemini_billing_tier if settings else "free",
+        )
+
     ctx = ExecutionContext(
+        routing=routing,
         provider=provider,
         registry=registry,
         recorder=recorder,

@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { routingModeSchema } from "./intelligence";
+
 /** Mirrors apps/api/app/schemas/agents.py. */
 
 export const AGENT_ICONS = [
@@ -58,6 +60,8 @@ export const agentConfigSchema = z.object({
   temperature: z.number().min(0).max(1).nullable(),
   tools: z.array(z.string()).max(30),
   limits: agentLimitsSchema,
+  /** adaptive: the platform picks a model per task. fixed: always model_id. */
+  routing_mode: routingModeSchema,
 });
 export type AgentConfigInput = z.infer<typeof agentConfigSchema>;
 
@@ -72,6 +76,7 @@ export const agentVersionSchema = z.object({
   temperature: z.number().nullable(),
   tools: z.array(z.string()),
   limits: agentLimitsSchema,
+  routing_mode: routingModeSchema.default("fixed"),
   change_note: z.string().nullable(),
   created_at: isoDate,
   created_by_id: z.uuid().nullable(),
@@ -93,6 +98,7 @@ const agentBase = z.object({
 export const agentSummarySchema = agentBase.extend({
   model_id: z.string(),
   effort: effortSchema,
+  routing_mode: routingModeSchema.default("fixed"),
   tool_count: z.number().int(),
 });
 export type AgentSummary = z.infer<typeof agentSummarySchema>;

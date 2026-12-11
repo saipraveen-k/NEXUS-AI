@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Annotated, Any, Self
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
     BaseModel,
@@ -45,6 +45,8 @@ class AgentConfig(BaseModel):
     temperature: float | None = Field(default=None, ge=0, le=1)
     tools: list[str] = Field(default_factory=list, max_length=30)
     limits: AgentLimits = Field(default_factory=AgentLimits)
+    # Callers that don't mention routing keep the model they chose.
+    routing_mode: Literal["adaptive", "fixed"] = "fixed"
 
     @field_validator("tools")
     @classmethod
@@ -144,6 +146,7 @@ class AgentVersionOut(BaseModel):
     temperature: float | None
     tools: list[str]
     limits: dict[str, Any]
+    routing_mode: Literal["adaptive", "fixed"]
     change_note: str | None
     created_at: datetime
     created_by_id: uuid.UUID | None
@@ -171,6 +174,7 @@ class AgentSummary(AgentOut):
     model_id: str
     effort: str
     tool_count: int
+    routing_mode: Literal["adaptive", "fixed"]
 
 
 class AgentTemplateOut(BaseModel):

@@ -9,7 +9,7 @@ from psycopg import errors as pg_errors
 
 from app.ai.provider import GenerationRequest, GenerationResult, ProviderStatus, TokenUsage
 from tests.conftest import sync_dsn
-from tests.integration.helpers import add_member, create_org, register
+from tests.integration.helpers import add_member, create_org, pin_models, register
 
 pytestmark = pytest.mark.integration
 
@@ -144,6 +144,7 @@ def test_test_run_calls_provider_with_platform_rules_and_records_usage(
 ) -> None:
     api, provider = org["api"], org["provider"]
     agent = api.post("/api/v1/agents/from-template", json={"agent_type": "executive"}).json()
+    pin_models(db)
 
     response = api.post(
         f"/api/v1/agents/{agent['id']}/test", json={"input": "Summarise our position."}

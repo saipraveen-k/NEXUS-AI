@@ -29,7 +29,7 @@ export function CommandCenter() {
 
   return (
     <div className="grid min-h-[calc(100dvh-11rem)] gap-4 lg:grid-cols-[17rem_1fr]">
-      <aside aria-label="Conversations" className="flex flex-col gap-2">
+      <aside aria-label="Conversations" className="flex min-w-0 flex-col gap-2">
         <Button variant="secondary" className="justify-start" onClick={() => open(null)}>
           <MessageSquarePlus /> New conversation
         </Button>

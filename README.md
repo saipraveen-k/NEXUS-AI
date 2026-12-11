@@ -29,6 +29,7 @@ flowchart LR
 | Area           | Highlights                                                                                                                 |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | Agents         | Versioned agents on Gemini or Claude, a Supervisor that delegates, industry packs, live run timeline in the Command Center |
+| Model routing  | Chooses Gemini or Claude for each agent run by difficulty, policy, privacy and budget, with a fallback when one fails      |
 | Governance     | Tool action levels, approval gateway with payload hashes, full audit log with CSV export                                   |
 | Workflows      | Multi-step agent procedures started by hand, on a schedule, by webhook, or by new email or Slack messages                  |
 | Intelligence   | CRM with referrals, knowledge base with citations, finance ledger and invoices, marketing, operations, executive view      |
@@ -93,6 +94,7 @@ Open http://localhost:3000, create an account, then create your organization. Fu
 | [Architecture overview](docs/architecture/overview.md)      | Components, tenant isolation, AI layer, worker, deployment       |
 | [Request and agent flows](docs/architecture/flows.md)       | Sequence diagrams: sign-in, tasks, approvals, workflows, imports |
 | [Data model](docs/architecture/data-model.md)               | Entity-relationship diagrams for every table                     |
+| [Adaptive model routing](docs/architecture/naie.md)         | How models are chosen, budgets, failover, status                 |
 | [Roadmap](docs/architecture/roadmap.md)                     | Done and planned, by phase                                       |
 | [API reference](docs/api/README.md)                         | Every endpoint, role and response                                |
 | [Security](docs/security/README.md)                         | Controls and the tests that prove them                           |

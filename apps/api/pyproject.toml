@@ -51,7 +51,7 @@ ignore = []
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
-files = ["app", "tests"]
+files = ["app", "tests", "benchmarks"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

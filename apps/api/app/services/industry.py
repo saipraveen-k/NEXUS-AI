@@ -102,6 +102,7 @@ async def apply_pack(
                     model_id=model_id,
                     effort=effort,
                     tools=tools,
+                    routing_mode="adaptive",
                 ),
             ),
             ctx=ctx,

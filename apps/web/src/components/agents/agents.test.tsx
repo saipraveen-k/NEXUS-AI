@@ -111,6 +111,7 @@ const AGENT: AgentDetail = {
     temperature: null,
     tools: [],
     limits: { max_steps: 10, timeout_seconds: 180, max_output_tokens: 8000, token_budget: 200000 },
+    routing_mode: "fixed",
     change_note: "Initial version",
     created_at: "2026-12-02T09:00:00Z",
     created_by_id: null,
