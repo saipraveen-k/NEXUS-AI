@@ -69,8 +69,8 @@ function FollowUps({ onOpen }: { onOpen: (id: string) => void }) {
 
   return (
     <Card className="overflow-hidden">
-      <CardHeader className="flex flex-row items-start justify-between gap-3">
-        <div className="space-y-1">
+      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 space-y-1">
           <CardTitle>Follow-ups</CardTitle>
           <CardDescription>
             Contacts with a follow-up date in this window, overdue first.
@@ -78,7 +78,7 @@ function FollowUps({ onOpen }: { onOpen: (id: string) => void }) {
         </div>
         <Select
           aria-label="Window"
-          className="w-36"
+          className="w-full shrink-0 sm:w-40"
           value={days}
           onChange={(e) => setDays(Number(e.target.value))}
         >
@@ -106,20 +106,25 @@ function FollowUps({ onOpen }: { onOpen: (id: string) => void }) {
       ) : (
         <ul className="divide-y divide-border border-t border-border">
           {followUps.data.map((f) => (
-            <li key={f.contact.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
+            <li
+              key={f.contact.id}
+              className="flex flex-col gap-1.5 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+            >
               <div className="min-w-0">
                 <button
                   type="button"
-                  className="text-[13px] font-medium text-fg hover:underline"
+                  className="text-left text-[13px] font-medium text-fg hover:underline"
                   onClick={() => onOpen(f.contact.id)}
                 >
                   {f.contact.full_name}
                 </button>
                 {f.contact.company ? (
-                  <span className="ml-2 text-xs text-fg-muted">{f.contact.company}</span>
+                  <span className="block text-xs text-fg-muted sm:ml-2 sm:inline">
+                    {f.contact.company}
+                  </span>
                 ) : null}
               </div>
-              <div className="flex shrink-0 items-center gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2 text-xs sm:shrink-0">
                 <ContactStageBadge stage={f.contact.stage} />
                 {f.overdue ? (
                   <Badge tone="warning">Overdue · {formatCalendarDate(f.due_on)}</Badge>

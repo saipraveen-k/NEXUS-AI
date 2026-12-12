@@ -156,7 +156,8 @@ function MemberRow({
 
   return (
     <tr className="transition-colors hover:bg-surface-hover">
-      <td className="px-4 py-3">
+      {/* w-full + max-w-0 lets the name and email truncate instead of widening the table. */}
+      <td className="w-full max-w-0 px-4 py-3">
         <div className="flex items-center gap-3">
           <span
             aria-hidden
@@ -165,9 +166,9 @@ function MemberRow({
             {initials(member.full_name)}
           </span>
           <div className="min-w-0">
-            <p className="flex items-center gap-2 truncate font-medium text-fg">
-              {member.full_name}
-              {isSelf ? <Badge>You</Badge> : null}
+            <p className="flex items-center gap-2 font-medium text-fg">
+              <span className="truncate">{member.full_name}</span>
+              {isSelf ? <Badge className="shrink-0">You</Badge> : null}
             </p>
             <p className="truncate text-xs text-fg-muted">{member.email}</p>
             {error ? (

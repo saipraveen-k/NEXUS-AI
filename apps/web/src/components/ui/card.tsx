@@ -15,7 +15,11 @@ export function Card({ className, ...props }: React.ComponentProps<"section">) {
 export function CardHeader({ className, ...props }: React.ComponentProps<"header">) {
   return (
     <header
-      className={cn("flex min-h-12 items-center justify-between gap-3 px-4 pt-3.5 pb-1", className)}
+      className={cn(
+        // Wraps so a description or action drops below the title on narrow screens.
+        "flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-3.5 pb-1",
+        className,
+      )}
       {...props}
     />
   );

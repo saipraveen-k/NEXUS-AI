@@ -94,14 +94,24 @@ export function TasksView() {
               <tbody className="divide-y divide-border">
                 {tasks.data.items.map((task) => (
                   <tr key={task.id} className="transition-colors hover:bg-surface-hover">
-                    <td className="max-w-md px-4 py-2.5">
+                    {/* w-full + max-w-0: the title takes the spare width and truncates
+                        instead of stretching the table past a phone screen. */}
+                    <td className="w-full max-w-0 px-4 py-2.5">
                       <Link
                         href={`/command-center?c=${task.conversation_id}`}
                         className="block truncate font-medium text-fg outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {task.title}
                       </Link>
-                      <span className="text-xs text-fg-muted">{task.created_by?.full_name}</span>
+                      <span className="block truncate text-xs text-fg-muted">
+                        {task.created_by?.full_name}
+                        {task.agent_name ? (
+                          <span className="md:hidden">
+                            {task.created_by ? " · " : ""}
+                            {task.agent_name}
+                          </span>
+                        ) : null}
+                      </span>
                     </td>
                     <td className="px-4 py-2.5">
                       <TaskStatusBadge status={task.status} cancelling={task.cancel_requested} />

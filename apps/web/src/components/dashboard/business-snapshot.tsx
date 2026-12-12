@@ -223,7 +223,7 @@ export function AttentionCard() {
         />
       ) : (
         <ul className="divide-y divide-border border-t border-border">
-          {risks.slice(0, 5).map((risk) => {
+          {risks.slice(0, 5).map((risk, index) => {
             const body = (
               <>
                 <TriangleAlert
@@ -241,7 +241,8 @@ export function AttentionCard() {
               </>
             );
             return (
-              <li key={risk.code}>
+              // Codes can repeat (one risk per currency), so the index keeps keys unique.
+              <li key={`${risk.code}-${index}`}>
                 {risk.href ? (
                   <Link
                     href={risk.href}
