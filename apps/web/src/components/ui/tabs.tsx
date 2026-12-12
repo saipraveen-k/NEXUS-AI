@@ -10,7 +10,11 @@ export const Tabs = TabsPrimitive.Root;
 export function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
   return (
     <TabsPrimitive.List
-      className={cn("flex items-center gap-1 border-b border-border", className)}
+      className={cn(
+        // Scrolls sideways on narrow screens instead of wrapping or overflowing the page.
+        "flex [scrollbar-width:none] items-center gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--border)] [&::-webkit-scrollbar]:hidden",
+        className,
+      )}
       {...props}
     />
   );
@@ -23,8 +27,8 @@ export function TabsTrigger({
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        "-mb-px flex h-9 items-center gap-2 border-b-2 border-transparent px-3 text-[13px] font-medium text-fg-secondary outline-none",
-        "transition-colors hover:text-fg focus-visible:ring-2 focus-visible:ring-ring",
+        "flex h-9 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-[13px] font-medium whitespace-nowrap text-fg-secondary outline-none pointer-coarse:h-10",
+        "transition-colors hover:text-fg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
         "data-[state=active]:border-accent data-[state=active]:text-fg [&_svg]:size-4",
         className,
       )}

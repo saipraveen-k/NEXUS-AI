@@ -10,16 +10,10 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { FormAlert } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { SavePolicy } from "@/hooks/use-intelligence";
+import { formatAiCost as formatMoney } from "@/lib/ai-cost";
 import { cn } from "@/lib/utils";
 
-/** Dollars from a decimal string. Small amounts keep the digits that matter. */
-export function formatMoney(value: string | null): string {
-  if (value === null) return "Unknown";
-  const amount = Number(value);
-  if (amount === 0) return "$0.00";
-  if (amount < 0.000001) return "<$0.000001";
-  return `$${amount < 0.01 ? amount.toFixed(6).replace(/0+$/, "") : amount.toFixed(2)}`;
-}
+export { formatMoney };
 
 export const formatLatency = (ms: number | null) =>
   ms === null ? "–" : ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`;

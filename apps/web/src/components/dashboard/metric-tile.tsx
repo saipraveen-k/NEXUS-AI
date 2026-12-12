@@ -18,14 +18,16 @@ export function MetricTile({
   caption: string;
 }) {
   return (
-    <Card className="flex flex-col gap-3 p-4">
-      <div className="flex items-center justify-between">
-        <p className="text-[13px] text-fg-secondary">{label}</p>
-        <Icon className="size-4 text-fg-muted" strokeWidth={1.75} aria-hidden />
+    <Card className="flex flex-col gap-3 p-4 transition-shadow hover:shadow-card-hover">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[13px] leading-snug text-fg-secondary">{label}</p>
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-accent-subtle text-accent">
+          <Icon className="size-3.5" strokeWidth={1.9} aria-hidden />
+        </span>
       </div>
       <div className="space-y-1">
         <p
-          className="text-2xl font-semibold tracking-tight text-fg tabular"
+          className="text-[1.625rem] leading-none font-semibold tracking-tight text-fg tabular"
           aria-label={value === null ? `${label}: not yet tracked` : undefined}
         >
           {value === null ? <span className="text-fg-muted">—</span> : value.toLocaleString()}

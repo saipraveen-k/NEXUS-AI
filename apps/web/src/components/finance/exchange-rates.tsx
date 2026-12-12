@@ -185,7 +185,7 @@ export function ExchangeRatesCard({ isAdmin }: { isAdmin: boolean }) {
                 <Input
                   value={form.quote_currency}
                   onChange={set("quote_currency")}
-                  placeholder="USD"
+                  placeholder="INR"
                   maxLength={3}
                   {...fieldControlProps("fx-quote", errors.quote_currency)}
                 />

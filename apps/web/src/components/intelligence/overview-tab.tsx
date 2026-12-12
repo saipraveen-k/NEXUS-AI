@@ -35,7 +35,7 @@ export function OverviewTab({ status }: { status: IntelligenceStatus }) {
       ) : null}
       <QueryState query={metrics} what="the last 30 days">
         {metrics.data ? (
-          <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4 [&>*]:min-w-0">
             <Stat
               label="Model calls"
               value={metrics.data.attempts.toLocaleString()}

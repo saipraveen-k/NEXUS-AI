@@ -4,7 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { CreateOrganizationForm } from "@/components/onboarding/create-organization-form";
-import { BrandMark } from "@/components/shell/brand";
+import { AuthFrame } from "@/components/auth/auth-frame";
 import { getSession } from "@/lib/api/server";
 
 export const metadata: Metadata = { title: "Set up your organization" };
@@ -22,10 +22,9 @@ export default async function OnboardingPage({
   const firstName = user.full_name.split(" ")[0] ?? user.full_name;
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-bg px-4 py-12">
-      <div className="w-full max-w-md">
+    <AuthFrame width="md">
+      <div>
         <div className="mb-8 flex items-center gap-3">
-          <BrandMark className="size-8" />
           <div>
             <p className="text-xs text-fg-muted">
               {addingAnother ? "New organization" : "Step 1 of 1"}
@@ -61,6 +60,6 @@ export default async function OnboardingPage({
           </p>
         ) : null}
       </div>
-    </div>
+    </AuthFrame>
   );
 }

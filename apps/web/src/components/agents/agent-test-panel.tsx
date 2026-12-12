@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { FormAlert } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { useOrgHeaders } from "@/hooks/use-agents";
+import { formatAiCost } from "@/lib/ai-cost";
 import { apiRequest } from "@/lib/api/client";
 
 const MAX_INPUT = 8_000;
@@ -137,7 +138,7 @@ export function AgentTestPanel({
                   label="Tokens"
                   value={`${result.usage.input_tokens.toLocaleString()} in · ${result.usage.output_tokens.toLocaleString()} out`}
                 />
-                <Metric label="Est. cost" value={`$${result.estimated_cost_usd.toFixed(4)}`} />
+                <Metric label="Est. cost" value={formatAiCost(result.estimated_cost_usd)} />
                 <Metric label="Latency" value={`${(result.latency_ms / 1000).toFixed(1)} s`} />
               </dl>
             </div>

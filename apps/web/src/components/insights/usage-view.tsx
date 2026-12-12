@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { EmptyState } from "@/components/ui/empty-state";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatAiCost, USD_TO_INR } from "@/lib/ai-cost";
 import { useUsage } from "@/hooks/use-team";
 
 import { DailyBars } from "./daily-bars";
@@ -19,9 +20,6 @@ export const formatTokens = (value: number) =>
     : value >= 1_000
       ? `${(value / 1_000).toFixed(1)}k`
       : value.toLocaleString();
-
-export const formatUsd = (value: number) =>
-  value === 0 ? "$0.00" : value < 0.01 ? "<$0.01" : `$${value.toFixed(2)}`;
 
 const SOURCE_LABELS: Record<string, string> = {
   task: "Tasks",
@@ -39,8 +37,8 @@ export function UsageView() {
         <p className="flex items-center gap-1.5 text-xs text-fg-muted">
           <Info className="size-3.5" aria-hidden />
           Token counts are recorded from model provider responses. Cost is an estimate at list
-          price; Gemini is counted at $0 (free tier), so a paid Gemini key isn&apos;t reflected.
-          Plans and invoicing are not connected.
+          price, at ₹{USD_TO_INR} per US dollar; Gemini is counted at ₹0 (free tier), so a paid
+          Gemini key isn&apos;t reflected. Plans and invoicing are not connected.
         </p>
         <Select
           aria-label="Time range"
@@ -73,7 +71,7 @@ export function UsageView() {
           <div className="grid gap-3 sm:grid-cols-3">
             <Stat label="Input tokens" value={formatTokens(usage.data.input_tokens)} />
             <Stat label="Output tokens" value={formatTokens(usage.data.output_tokens)} />
-            <Stat label="Estimated cost" value={formatUsd(usage.data.estimated_cost_usd)} />
+            <Stat label="Estimated cost" value={formatAiCost(usage.data.estimated_cost_usd)} />
           </div>
           {usage.data.input_tokens + usage.data.output_tokens === 0 ? (
             <Card>
@@ -170,7 +168,7 @@ function BucketTable({
                 {formatTokens(row.output_tokens)}
               </td>
               <td className="px-4 py-2.5 text-right text-fg tabular">
-                {formatUsd(row.estimated_cost_usd)}
+                {formatAiCost(row.estimated_cost_usd)}
               </td>
             </tr>
           ))}

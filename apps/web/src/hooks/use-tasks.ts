@@ -52,7 +52,7 @@ export function useTaskStats() {
     queryFn: ({ signal }) =>
       apiRequest("/tasks/stats", { schema: taskStatsSchema, signal, headers }),
     refetchInterval: (query) =>
-      query.state.data && query.state.data.running + query.state.data.queued > 0 ? 3000 : false,
+      query.state.data && query.state.data.running + query.state.data.queued > 0 ? 3000 : 30_000,
   });
 }
 

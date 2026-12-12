@@ -12,6 +12,7 @@ export function PopoverContent({
   className,
   align = "end",
   sideOffset = 8,
+  collisionPadding = 8,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
   return (
@@ -19,8 +20,9 @@ export function PopoverContent({
       <PopoverPrimitive.Content
         align={align}
         sideOffset={sideOffset}
+        collisionPadding={collisionPadding}
         className={cn(
-          "z-50 w-80 rounded-lg border border-border bg-surface-elevated shadow-elevated outline-none",
+          "z-50 w-80 max-w-[calc(100vw-1rem)] rounded-lg border border-border bg-surface-elevated shadow-elevated outline-none",
           "data-[state=closed]:animate-scale-out data-[state=open]:animate-scale-in",
           className,
         )}

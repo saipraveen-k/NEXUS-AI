@@ -33,7 +33,7 @@ class TransactionCreate(_Strict):
         Annotated[str, StringConstraints(strip_whitespace=True, max_length=160)] | None
     ) = None
     amount_minor: PositiveMinor
-    currency: Currency = "USD"
+    currency: Currency = "INR"
 
     @field_validator("counterparty", mode="before")
     @classmethod
@@ -202,7 +202,7 @@ class BudgetSet(_Strict):
     category: Category
     month: date
     amount_minor: NonNegativeMinor
-    currency: Currency = "USD"
+    currency: Currency = "INR"
 
     @field_validator("month")
     @classmethod
@@ -247,7 +247,7 @@ class InvoiceCreate(_Strict):
     contact_id: uuid.UUID
     issue_date: date
     due_date: date
-    currency: Currency = "USD"
+    currency: Currency = "INR"
     lines: Annotated[list[InvoiceLineIn], Field(min_length=1, max_length=100)]
     tax_rate_bps: Annotated[int, Field(ge=0, le=10_000)] = 0
     notes: Annotated[str, StringConstraints(max_length=5_000)] = ""

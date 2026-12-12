@@ -26,6 +26,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { agentKeys, useOrgHeaders } from "@/hooks/use-agents";
 import { apiRequest } from "@/lib/api/client";
+import { formatAiCost } from "@/lib/ai-cost";
 import { cn } from "@/lib/utils";
 
 const formSchema = agentConfigSchema.extend({
@@ -263,7 +264,7 @@ export function AgentConfigForm({
               error={errors.model_id?.message}
               hint={
                 model
-                  ? `${model.description} $${model.input_usd_per_mtok}/$${model.output_usd_per_mtok} per million tokens.`
+                  ? `${model.description} ${formatAiCost(model.input_usd_per_mtok)}/${formatAiCost(model.output_usd_per_mtok)} per million tokens.`
                   : undefined
               }
             >

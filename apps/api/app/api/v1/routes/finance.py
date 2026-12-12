@@ -123,7 +123,7 @@ async def import_transactions(
     session: OrgDbDep,
     ctx: RequestContextDep,
     filename: Annotated[str, Query(min_length=1, max_length=255)],
-    default_currency: CurrencyQuery = "USD",
+    default_currency: CurrencyQuery = "INR",
     preview: bool = False,
 ) -> ImportPreview:
     declared = request.headers.get("content-length")

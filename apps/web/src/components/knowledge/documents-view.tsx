@@ -20,6 +20,7 @@ import { Field, fieldControlProps, FormAlert } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import {
   useAddTextDocument,
   useDeleteDocument,
@@ -40,6 +41,7 @@ export function DocumentsView() {
   const canAdd = roleAtLeast(organization.role, "member");
   const isAdmin = roleAtLeast(organization.role, "admin");
   const documents = useDocuments();
+  const confirm = useConfirm();
   const remove = useDeleteDocument();
   const [viewing, setViewing] = useState<string | null>(null);
 
@@ -104,10 +106,13 @@ export function DocumentsView() {
                       variant="ghost"
                       aria-label={`Delete ${doc.title}`}
                       disabled={remove.isPending}
-                      onClick={() => {
-                        if (window.confirm(`Delete "${doc.title}"? This can't be undone.`)) {
-                          remove.mutate(doc.id);
-                        }
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: "Delete this document?",
+                          description: `"${doc.title}" will be removed, and agents can no longer read it. This can't be undone.`,
+                          confirmLabel: "Delete document",
+                        });
+                        if (ok) remove.mutate(doc.id);
                       }}
                     >
                       <Trash2 />

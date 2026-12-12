@@ -85,7 +85,7 @@ export function MarketplaceView() {
     );
   }
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 [&>*]:min-w-0">
       {integrations.data.map((item) => {
         const badge = STATUS_BADGE[item.status];
         return (
@@ -103,7 +103,9 @@ export function MarketplaceView() {
             <p className="text-[13px] font-medium text-fg">{item.name}</p>
             <p className="text-xs text-fg-muted">{item.category}</p>
             <p className="text-xs leading-relaxed text-fg-secondary">{item.description}</p>
-            <p className="mt-auto text-[11px] text-fg-muted">{item.detail}</p>
+            <p className="mt-auto text-[11px] [overflow-wrap:anywhere] text-fg-muted">
+              {item.detail}
+            </p>
           </Card>
         );
       })}

@@ -39,7 +39,7 @@ export function DialogContent({
       <DialogOverlay />
       <DialogPrimitive.Content
         className={cn(
-          "fixed top-[12vh] left-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2",
+          "fixed top-[max(1rem,8vh)] left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] max-w-lg -translate-x-1/2 flex-col overflow-y-auto sm:top-[12vh] sm:max-h-[80dvh]",
           "rounded-xl border border-border bg-surface-elevated shadow-elevated outline-none",
           "data-[state=closed]:animate-scale-out data-[state=open]:animate-scale-in",
           className,
@@ -71,7 +71,7 @@ export function SheetContent({
       <DialogOverlay />
       <DialogPrimitive.Content
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-[min(20rem,85vw)] flex-col border-r border-border bg-bg-subtle shadow-elevated outline-none",
+          "fixed inset-y-0 left-0 z-50 flex w-[min(20rem,85vw)] flex-col border-r border-border bg-sidebar shadow-elevated outline-none",
           "data-[state=closed]:animate-slide-out-left data-[state=open]:animate-slide-in-left",
           className,
         )}

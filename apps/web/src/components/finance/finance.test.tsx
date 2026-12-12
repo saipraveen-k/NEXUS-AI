@@ -319,7 +319,7 @@ describe("FinanceView", () => {
       kind: "expense",
       description: "Hosting",
       amount_minor: 4_999,
-      currency: "USD",
+      currency: "INR",
       category: "Uncategorized",
       counterparty: null,
     });

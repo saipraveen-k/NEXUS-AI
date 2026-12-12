@@ -125,11 +125,11 @@ def test_overview_combines_exact_figures_and_rule_based_risks(acme: dict[str, An
         -30_000,
     )
     assert data["receivables"]["overdue_count"] == 1
-    assert data["receivables"]["overdue"] == [{"currency": "USD", "amount_minor": 12_345}]
+    assert data["receivables"]["overdue"] == [{"currency": "INR", "amount_minor": 12_345}]
     assert data["won"] == {
         "count": 1,
         "unpriced": 0,
-        "totals": [{"currency": "USD", "amount_minor": 25_000}],
+        "totals": [{"currency": "INR", "amount_minor": 25_000}],
     }
     assert data["pipeline"]["open_count"] == 1
     assert data["customers"] == {"new_contacts": 1, "new_customers": 1, "customers_now": 1}
@@ -141,9 +141,9 @@ def test_overview_combines_exact_figures_and_rule_based_risks(acme: dict[str, An
         risks
     )
     assert risks["negative_net"]["evidence"].startswith(
-        "Income USD 500.00, expenses USD 800.00, net USD -300.00"
+        "Income INR 500.00, expenses INR 800.00, net INR -300.00"
     )
-    assert "USD 200.00 over" in risks["over_budget"]["evidence"]
+    assert "INR 200.00 over" in risks["over_budget"]["evidence"]
     assert risks["deals_past_close_date"]["href"] == "/intelligence/sales"
 
     # A period before anything happened has no period figures, but current state remains.
@@ -182,14 +182,14 @@ def test_report_is_written_from_a_hashed_snapshot_and_flags_unverified_numbers(
     assert len(task["input"]) <= 8000
 
     provider = ScriptedProvider(
-        [answer("Net was USD -300.00 with 1 overdue invoice. Revenue should reach 9,999.99.")]
+        [answer("Net was INR -300.00 with 1 overdue invoice. Revenue should reach 9,999.99.")]
     )
     assert run_worker_once(api_settings, provider) == "succeeded"
     assert "<fact_sheet>" in provider.requests[0].messages[0]["content"]
 
     done = _ok(api.get(f"{E}/reports/{report['id']}"))
     assert done["status"] == "succeeded"
-    assert done["narrative"].startswith("Net was USD -300.00")
+    assert done["narrative"].startswith("Net was INR -300.00")
     assert done["unverified_numbers"] == ["9,999.99"]  # not in the fact sheet
     assert done["facts"]["finance"][0]["net_minor"] == -30_000
     [listed] = _ok(api.get(f"{E}/reports"))
@@ -267,7 +267,7 @@ def test_executive_agent_reads_the_overview(acme: dict[str, Any], api_settings: 
     agent = _ok(api.post("/api/v1/agents/from-template", json={"agent_type": "executive"}), 201)
     api.post("/api/v1/tasks", json={"input": "How are we doing?", "agent_id": agent["id"]})
     provider = ScriptedProvider(
-        [call_tool("executive__overview", {}, "t1"), answer("We lost USD 300.00.")]
+        [call_tool("executive__overview", {}, "t1"), answer("We lost INR 300.00.")]
     )
     assert run_worker_once(api_settings, provider) == "succeeded"
     [result] = [

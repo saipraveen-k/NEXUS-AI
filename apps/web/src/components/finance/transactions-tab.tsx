@@ -2,6 +2,7 @@
 
 import {
   currencyCodeSchema,
+  DEFAULT_CURRENCY,
   type EntryKind,
   type ImportPreview,
   importRowErrorSchema,
@@ -291,7 +292,7 @@ function TransactionForm({ categories, onSaved }: { categories: string[]; onSave
   const [category, setCategory] = useState("");
   const [counterparty, setCounterparty] = useState("");
   const [amount, setAmount] = useState("");
-  const [currency, setCurrency] = useState("USD");
+  const [currency, setCurrency] = useState(DEFAULT_CURRENCY);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const onSubmit = (event: FormEvent) => {
@@ -419,7 +420,7 @@ const rowErrorsSchema = z.array(importRowErrorSchema);
 function ImportForm({ onDone }: { onDone: () => void }) {
   const run = useImportCsv();
   const [file, setFile] = useState<File | null>(null);
-  const [currency, setCurrency] = useState("USD");
+  const [currency, setCurrency] = useState(DEFAULT_CURRENCY);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [imported, setImported] = useState<ImportPreview | null>(null);
   const code = currencyCodeSchema.safeParse(currency);

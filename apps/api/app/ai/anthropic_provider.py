@@ -14,7 +14,7 @@ Request policy:
 from typing import Any
 
 import anthropic
-from anthropic import AsyncAnthropic
+from anthropic import AsyncAnthropic, transform_schema
 
 from app.ai.catalog import DEFAULT_MODEL_ID, get_model
 from app.ai.provider import (
@@ -38,6 +38,16 @@ _KNOWN_STOP_REASONS: set[str] = {"end_turn", "max_tokens", "refusal", "tool_use"
 NOT_CONFIGURED_MESSAGE = (
     "Claude is not connected. Set ANTHROPIC_API_KEY on the API server and restart it."
 )
+
+
+def _strict_tool(tool: dict[str, Any]) -> dict[str, Any]:
+    """Strict mode rejects limits such as ``maximum``; the SDK moves them into descriptions.
+
+    The limits are still enforced: every tool input is validated before the tool runs.
+    """
+    if not tool.get("strict") or "input_schema" not in tool:
+        return tool
+    return {**tool, "input_schema": transform_schema(tool["input_schema"])}
 
 
 class AnthropicProvider:
@@ -89,7 +99,7 @@ class AnthropicProvider:
             "output_config": {"effort": request.effort},
         }
         if request.tools:
-            params["tools"] = request.tools
+            params["tools"] = [_strict_tool(tool) for tool in request.tools]
         if model.supports_temperature and request.temperature is not None:
             params["temperature"] = request.temperature
         if model.supports_refusal_fallback:

@@ -134,7 +134,7 @@ class DealCreate(_Strict):
     title: Name
     stage: DealStage = DealStage.NEW
     amount_minor: AmountMinor | None = None
-    currency: Currency = "USD"
+    currency: Currency = "INR"
     expected_close_on: date | None = None
     owner_id: uuid.UUID | None = None
 
@@ -199,7 +199,7 @@ class ReferralCreate(_Strict):
     chapter: Annotated[str, _text(120)] | None = None
     status: ReferralStatus = ReferralStatus.OPEN
     amount_minor: AmountMinor | None = None
-    currency: Currency = "USD"
+    currency: Currency = "INR"
     referred_on: date
     notes: Annotated[str, _text(5_000)] = ""
 

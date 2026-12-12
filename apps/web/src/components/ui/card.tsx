@@ -6,7 +6,7 @@ export function Card({ className, ...props }: React.ComponentProps<"section">) {
   return (
     <section
       data-slot="card"
-      className={cn("rounded-lg border border-border bg-surface", className)}
+      className={cn("rounded-lg border border-border bg-surface shadow-card", className)}
       {...props}
     />
   );

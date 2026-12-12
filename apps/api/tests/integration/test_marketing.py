@@ -304,7 +304,7 @@ def test_calendar_results_and_overview(acme: dict[str, Any], make_api: Any, db: 
         "clicks": 46,
         "conversions": 4,
         "click_through_bps": 370,
-        "spend": [{"currency": "USD", "amount_minor": 12_345}],
+        "spend": [{"currency": "INR", "amount_minor": 12_345}],
     }
 
     start = datetime.now(UTC) - timedelta(days=7)

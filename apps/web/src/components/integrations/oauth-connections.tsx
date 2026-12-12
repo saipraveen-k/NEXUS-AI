@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormAlert } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useOrgHeaders } from "@/hooks/use-agents";
 import { apiRequest } from "@/lib/api/client";
 import { formatRelative } from "@/lib/format";
@@ -121,6 +122,7 @@ function ConnectionCard({ item }: { item: Integration }) {
       }),
     onSuccess: ({ authorize_url }) => window.location.assign(authorize_url),
   });
+  const confirm = useConfirm();
   const disconnect = useMutation({
     mutationFn: () =>
       apiRequest(`/integrations/${item.key}`, {
@@ -208,14 +210,13 @@ function ConnectionCard({ item }: { item: Integration }) {
                 size="sm"
                 variant="ghost"
                 disabled={disconnect.isPending}
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      `Disconnect ${item.name}? Agents lose access and the stored tokens are deleted.`,
-                    )
-                  ) {
-                    disconnect.mutate();
-                  }
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: `Disconnect ${item.name}?`,
+                    description: "Agents lose access and the stored tokens are deleted.",
+                    confirmLabel: "Disconnect",
+                  });
+                  if (ok) disconnect.mutate();
                 }}
               >
                 <Power />

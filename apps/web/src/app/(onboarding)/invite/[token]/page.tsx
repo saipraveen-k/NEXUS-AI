@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { AcceptInvitation } from "@/components/onboarding/accept-invitation";
-import { BrandMark } from "@/components/shell/brand";
+import { AuthFrame } from "@/components/auth/auth-frame";
 import { getSession } from "@/lib/api/server";
 
 export const metadata: Metadata = {
@@ -17,10 +17,9 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   if (!user) redirect(`/sign-in?next=${encodeURIComponent(`/invite/${token}`)}`);
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-bg px-4 py-12">
-      <div className="w-full max-w-md">
+    <AuthFrame width="md">
+      <div>
         <div className="mb-8 flex items-center gap-3">
-          <BrandMark className="size-8" />
           <div>
             <p className="text-xs text-fg-muted">Invitation</p>
             <h1 className="text-lg font-semibold tracking-tight text-fg">Join an organization</h1>
@@ -28,6 +27,6 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
         </div>
         <AcceptInvitation token={token} signedInEmail={user.email} />
       </div>
-    </div>
+    </AuthFrame>
   );
 }

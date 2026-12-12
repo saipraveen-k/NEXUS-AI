@@ -1,10 +1,9 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Keyboard, LogOut, Monitor, Moon, Settings2, Sun } from "lucide-react";
+import { Keyboard, LogOut, Settings2, SunMoon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useTheme } from "next-themes";
 import { type ReactNode, useState } from "react";
 
 import { useSession } from "@/components/providers/session-provider";
@@ -25,11 +24,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-export const THEME_OPTIONS = [
-  { value: "dark", label: "Dark", icon: Moon },
-  { value: "light", label: "Light", icon: Sun },
-  { value: "system", label: "System", icon: Monitor },
-] as const;
+import { THEME_OPTIONS, type ThemeChoice, useThemeChoice } from "./theme-toggle";
 
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -78,7 +73,7 @@ function UserMenuContent({
   side?: "top" | "bottom" | "right";
   onOpenShortcuts?: (() => void) | undefined;
 }) {
-  const { theme, setTheme } = useTheme();
+  const theme = useThemeChoice();
   const { user } = useSession();
   const { signOut, pending } = useSignOut();
   return (
@@ -90,11 +85,14 @@ function UserMenuContent({
       <DropdownMenuSeparator />
       <DropdownMenuSub>
         <DropdownMenuSubTrigger>
-          <Sun />
+          <SunMoon />
           Theme
         </DropdownMenuSubTrigger>
         <DropdownMenuSubContent>
-          <DropdownMenuRadioGroup value={theme ?? "dark"} onValueChange={setTheme}>
+          <DropdownMenuRadioGroup
+            value={theme.choice ?? ""}
+            onValueChange={(value) => theme.set(value as ThemeChoice)}
+          >
             {THEME_OPTIONS.map(({ value, label, icon: Icon }) => (
               <DropdownMenuRadioItem key={value} value={value}>
                 <Icon />

@@ -9,24 +9,31 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Field, fieldControlProps } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import type { SavePolicy } from "@/hooks/use-intelligence";
+import { rupeeInputToUsd, USD_TO_INR, usdToRupeeInput } from "@/lib/ai-cost";
 import { cn } from "@/lib/utils";
 
 import { formatMoney, providerLabel, SaveState } from "./shared";
 
 const day = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
-/** Amounts stay text all the way to the API, so no rounding happens here. */
 function amountError(value: string): string | undefined {
   const text = value.trim();
   if (text === "") return undefined;
-  if (!/^\d+(\.\d{1,6})?$/.test(text)) return "Enter dollars, such as 5 or 0.25.";
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return "Enter rupees, such as 400 or 25.50.";
   const amount = Number(text);
-  return amount <= 0 || amount > 100_000 ? "Enter more than 0 and at most 100,000." : undefined;
+  return amount <= 0 || amount > MAX_RUPEES
+    ? "Enter more than 0 and at most 93,00,000."
+    : undefined;
 }
 
-/** "5.000000" reads better as "5" in a field. */
-const plain = (value: string | null | undefined) =>
-  value ? value.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") : "";
+const MAX_RUPEES = 100_000 * USD_TO_INR; // the API's limit, in dollars
+
+/** The dollar text to save. An untouched limit keeps its exact stored value. */
+function toUsd(text: string, stored: string | null | undefined): string | null {
+  const typed = text.trim();
+  if (!typed) return null;
+  return stored && typed === usdToRupeeInput(stored) ? stored : rupeeInputToUsd(typed);
+}
 
 const FIELDS = [
   ["monthly_budget_usd", "Monthly budget", "For the whole organization. Resets on the 1st (UTC)."],
@@ -43,12 +50,12 @@ export function BudgetTab({ status, save }: { status: IntelligenceStatus; save: 
   const startProviders: Record<string, string> = start.provider_budgets_usd;
 
   const [amounts, setAmounts] = useState<Record<FieldKey, string>>({
-    monthly_budget_usd: plain(start.monthly_budget_usd),
-    max_task_cost_usd: plain(start.max_task_cost_usd),
-    max_attempt_cost_usd: plain(start.max_attempt_cost_usd),
+    monthly_budget_usd: usdToRupeeInput(start.monthly_budget_usd),
+    max_task_cost_usd: usdToRupeeInput(start.max_task_cost_usd),
+    max_attempt_cost_usd: usdToRupeeInput(start.max_attempt_cost_usd),
   });
   const [byProvider, setByProvider] = useState<Record<string, string>>(
-    Object.fromEntries(status.providers.map((p) => [p.id, plain(startProviders[p.id])])),
+    Object.fromEntries(status.providers.map((p) => [p.id, usdToRupeeInput(startProviders[p.id])])),
   );
   const invalid = [...Object.values(amounts), ...Object.values(byProvider)].some(
     (value) => amountError(value) !== undefined,
@@ -107,10 +114,10 @@ export function BudgetTab({ status, save }: { status: IntelligenceStatus; save: 
           event.preventDefault();
           if (invalid) return;
           save.mutate({
-            ...Object.fromEntries(FIELDS.map(([key]) => [key, amounts[key].trim() || null])),
+            ...Object.fromEntries(FIELDS.map(([key]) => [key, toUsd(amounts[key], start[key])])),
             provider_budgets_usd: Object.fromEntries(
               Object.entries(byProvider)
-                .map(([id, value]) => [id, value.trim()])
+                .map(([id, value]) => [id, toUsd(value, startProviders[id])])
                 .filter(([, value]) => value),
             ),
           });
@@ -120,8 +127,8 @@ export function BudgetTab({ status, save }: { status: IntelligenceStatus; save: 
           <CardHeader className="flex-col items-start gap-0.5">
             <CardTitle>Limits</CardTitle>
             <CardDescription>
-              In US dollars; leave empty for no limit. A call that could go over is moved to a
-              cheaper model, or the task stops before spending.
+              In rupees, at ₹{USD_TO_INR} per US dollar; leave empty for no limit. A call that could
+              go over is moved to a cheaper model, or the task stops before spending.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">

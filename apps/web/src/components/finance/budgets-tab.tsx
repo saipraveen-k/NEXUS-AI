@@ -3,6 +3,7 @@
 import {
   type BudgetLine,
   currencyCodeSchema,
+  DEFAULT_CURRENCY,
   formatMoney,
   formatRateBps,
   minorToDecimal,
@@ -198,7 +199,7 @@ function BudgetForm({
   const categories = useFinanceCategories();
   const listId = useId();
   const [category, setCategory] = useState(line?.category ?? "");
-  const [currency, setCurrency] = useState(line?.currency ?? "USD");
+  const [currency, setCurrency] = useState(line?.currency ?? DEFAULT_CURRENCY);
   const [amount, setAmount] = useState(
     line?.budget_minor != null ? minorToDecimal(line.budget_minor, line.currency) : "",
   );

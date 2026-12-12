@@ -258,7 +258,7 @@ describe("AgentTestPanel", () => {
     expect(await screen.findByText(/onerror=alert/)).toBeInTheDocument();
     expect(container.querySelector("img")).toBeNull();
     expect(screen.getByText("1,200 in · 80 out")).toBeInTheDocument();
-    expect(screen.getByText("$0.0064")).toBeInTheDocument();
+    expect(screen.getByText("₹0.60")).toBeInTheDocument();
   });
 });
 

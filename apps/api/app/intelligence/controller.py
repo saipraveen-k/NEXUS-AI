@@ -31,6 +31,7 @@ from app.ai.provider import (
     ProviderNotConfiguredError,
 )
 from app.ai.router import connected_providers
+from app.core.currency import rupees
 from app.core.errors import AppError
 from app.core.logging import get_logger
 from app.intelligence.analyzer import AnalysisInput, analyze, estimate_tokens
@@ -384,7 +385,7 @@ class AgentRouter:
             if self._policy.has_budget:
                 await self._emit(
                     "model.budget.reserved",
-                    f"Held up to ${amount} for {model.spec.display_name}",
+                    f"Held up to {rupees(amount)} for {model.spec.display_name}",
                     {"model": model.id, "reserved_usd": str(amount)},
                 )
             return reservation, amount
@@ -495,10 +496,10 @@ class AgentRouter:
             cost_status=cost.status,
         )
         if self._policy.has_budget:
-            spent = f"${cost.amount_usd}" if cost.amount_usd is not None else "an unknown amount"
+            spent = rupees(cost.amount_usd)
             await self._emit(
                 "model.budget.reconciled",
-                f"{model.spec.display_name} used {spent} of ${reservation[1]} held",
+                f"{model.spec.display_name} used {spent} of {rupees(reservation[1])} held",
                 {
                     "model": model.id,
                     "actual_usd": str(cost.amount_usd) if cost.amount_usd is not None else None,

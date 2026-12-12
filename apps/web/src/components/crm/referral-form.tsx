@@ -3,6 +3,7 @@
 import {
   type Contact,
   currencyCodeSchema,
+  DEFAULT_CURRENCY,
   parseMoney,
   REFERRAL_STATUS_LABEL,
   type ReferralDirection,
@@ -47,7 +48,7 @@ export function ReferralForm({
   const [status, setStatus] = useState<ReferralStatus>("open");
   const [referredOn, setReferredOn] = useState(localToday());
   const [amount, setAmount] = useState("");
-  const [currency, setCurrency] = useState("USD");
+  const [currency, setCurrency] = useState(DEFAULT_CURRENCY);
   const [notes, setNotes] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
 

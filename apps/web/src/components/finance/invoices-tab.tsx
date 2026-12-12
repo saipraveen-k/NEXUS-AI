@@ -2,6 +2,7 @@
 
 import {
   currencyCodeSchema,
+  DEFAULT_CURRENCY,
   formatMoney,
   formatRateBps,
   type Invoice,
@@ -408,7 +409,7 @@ function InvoiceForm({
   const [contactId, setContactId] = useState(invoice?.contact.id ?? "");
   const [issueDate, setIssueDate] = useState(invoice?.issue_date ?? today);
   const [dueDate, setDueDate] = useState(invoice?.due_date ?? today);
-  const [currency, setCurrency] = useState(invoice?.currency ?? "USD");
+  const [currency, setCurrency] = useState(invoice?.currency ?? DEFAULT_CURRENCY);
   const [taxRate, setTaxRate] = useState(
     invoice ? formatRateBps(invoice.tax_rate_bps).replace("%", "") : "0",
   );

@@ -18,6 +18,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Kbd } from "@/components/ui/kbd";
 import { NAVIGATION, SECONDARY_PAGES } from "@/config/navigation";
 
+import { applyTheme } from "./theme-toggle";
+
 interface CommandPaletteProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -113,27 +115,25 @@ export function CommandPalette({ open, onOpenChange, onToggleSidebar }: CommandP
                 icon={<Moon />}
                 label="Theme: Dark"
                 keywords={["appearance", "mode"]}
-                onSelect={() => run(() => setTheme("dark"))}
+                onSelect={() => run(() => applyTheme(setTheme, "dark"))}
               />
               <PaletteItem
                 icon={<Sun />}
                 label="Theme: Light"
                 keywords={["appearance", "mode"]}
-                onSelect={() => run(() => setTheme("light"))}
+                onSelect={() => run(() => applyTheme(setTheme, "light"))}
               />
               <PaletteItem
                 icon={<Monitor />}
                 label="Theme: System"
                 keywords={["appearance", "mode", "auto"]}
-                onSelect={() => run(() => setTheme("system"))}
+                onSelect={() => run(() => applyTheme(setTheme, "system"))}
               />
             </Command.Group>
           </Command.List>
 
           <div className="flex items-center justify-between gap-4 border-t border-border px-4 py-2 text-[11px] text-fg-muted">
-            <span>
-              Task and agent search becomes available once the agent runtime is connected.
-            </span>
+            <span>Jump to any page, or change the theme.</span>
             <span className="hidden shrink-0 items-center gap-1 sm:flex">
               <CornerDownLeft className="size-3" /> to select
             </span>

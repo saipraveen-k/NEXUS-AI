@@ -27,7 +27,7 @@ import {
   useAiCatalog,
   useOrgHeaders,
 } from "@/hooks/use-agents";
-import { AgentIcon } from "@/lib/agent-icons";
+import { AgentTile } from "@/lib/agent-icons";
 import { apiRequest } from "@/lib/api/client";
 import { formatDateTime } from "@/lib/format";
 
@@ -98,9 +98,7 @@ export function AgentStudio({ agentId }: { agentId: string }) {
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex items-start gap-3">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-accent">
-            <AgentIcon name={data.icon} className="size-5" strokeWidth={1.75} />
-          </span>
+          <AgentTile icon={data.icon} size="lg" />
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-semibold tracking-tight text-fg">{data.name}</h1>

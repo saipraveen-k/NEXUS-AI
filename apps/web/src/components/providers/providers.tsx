@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "next-themes";
 import { useState, type ReactNode } from "react";
 
+import { ConfirmProvider } from "@/components/ui/confirm-dialog";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 export const THEME_STORAGE_KEY = "nexus-theme";
@@ -33,7 +34,7 @@ export function Providers({ children }: { children: ReactNode }) {
     >
       <QueryClientProvider client={queryClient}>
         <TooltipProvider delayDuration={300} skipDelayDuration={150}>
-          {children}
+          <ConfirmProvider>{children}</ConfirmProvider>
         </TooltipProvider>
       </QueryClientProvider>
     </ThemeProvider>

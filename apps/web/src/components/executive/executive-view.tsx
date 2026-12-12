@@ -29,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import {
   type Period,
   useDeleteReport,
@@ -354,6 +355,7 @@ function BriefingDetail({ id, onDeleted }: { id: string; onDeleted: () => void }
   const { organization } = useSession();
   const isAdmin = roleAtLeast(organization.role, "admin");
   const report = useExecutiveReport(id);
+  const confirm = useConfirm();
   const remove = useDeleteReport();
 
   if (report.isPending) return <Skeleton className="h-60" />;
@@ -381,10 +383,13 @@ function BriefingDetail({ id, onDeleted }: { id: string; onDeleted: () => void }
             size="sm"
             variant="ghost"
             disabled={remove.isPending}
-            onClick={() => {
-              if (window.confirm("Delete this briefing? Its snapshot is deleted too.")) {
-                remove.mutate(id, { onSuccess: onDeleted });
-              }
+            onClick={async () => {
+              const ok = await confirm({
+                title: "Delete this briefing?",
+                description: "Its snapshot of the figures is deleted too.",
+                confirmLabel: "Delete briefing",
+              });
+              if (ok) remove.mutate(id, { onSuccess: onDeleted });
             }}
           >
             <Trash2 />

@@ -3,6 +3,7 @@
 import {
   type Contact,
   currencyCodeSchema,
+  DEFAULT_CURRENCY,
   DEAL_STAGE_LABEL,
   type Deal,
   type DealStage,
@@ -41,7 +42,7 @@ export function DealForm({
   const [contactId, setContactId] = useState(deal?.contact_id ?? defaultContactId ?? "");
   const [title, setTitle] = useState(deal?.title ?? "");
   const [stage, setStage] = useState<DealStage>(deal?.stage ?? "new");
-  const [currency, setCurrency] = useState(deal?.currency ?? "USD");
+  const [currency, setCurrency] = useState(deal?.currency ?? DEFAULT_CURRENCY);
   const [amount, setAmount] = useState(
     deal?.amount_minor != null ? minorToDecimal(deal.amount_minor, deal.currency) : "",
   );

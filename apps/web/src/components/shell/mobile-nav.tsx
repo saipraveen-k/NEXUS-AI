@@ -13,6 +13,7 @@ import {
 import { Brand } from "./brand";
 import { OrgSwitcher } from "./org-switcher";
 import { SidebarNav } from "./sidebar-nav";
+import { ThemeSegmented } from "./theme-toggle";
 import { SidebarProfile } from "./user-menu";
 
 export function MobileNav({
@@ -50,7 +51,8 @@ export function MobileNav({
             onNavigate={() => onOpenChange(false)}
           />
         </div>
-        <div className="border-t border-border px-3 py-2">
+        <div className="safe-bottom space-y-2 border-t border-border px-3 pt-3">
+          <ThemeSegmented />
           <SidebarProfile
             collapsed={false}
             onOpenCommandPalette={() => {

@@ -87,23 +87,23 @@ def test_transactions_and_summary_are_exact(acme: dict[str, Any]) -> None:
     _tx(api, "income", "2026-11-05", 5_000, currency="EUR")
 
     summary = _summary(api)
-    usd = next(c for c in summary["currencies"] if c["currency"] == "USD")
+    usd = next(c for c in summary["currencies"] if c["currency"] == "INR")
     assert usd == {
-        "currency": "USD",
+        "currency": "INR",
         "income_minor": 175_050,
         "expense_minor": 91_234,
         "net_minor": 83_816,
         "transaction_count": 4,
     }
     eur = next(c for c in summary["currencies"] if c["currency"] == "EUR")
-    assert eur["net_minor"] == 5_000  # never converted or mixed with USD
+    assert eur["net_minor"] == 5_000  # never converted or mixed with INR
     months = {(m["month"], m["currency"]): m["net_minor"] for m in summary["months"]}
-    assert months[("2026-10-01", "USD")] == 150_000
-    assert months[("2026-11-01", "USD")] == 25_050 - 91_234
+    assert months[("2026-10-01", "INR")] == 150_000
+    assert months[("2026-11-01", "INR")] == 25_050 - 91_234
     assert {
         (c["kind"], c["category"]): c["amount_minor"]
         for c in summary["categories"]
-        if c["currency"] == "USD"
+        if c["currency"] == "INR"
     } == {("income", "Sales"): 175_050, ("expense", "Rent"): 90_000, ("expense", "Software"): 1_234}
 
     october = _summary(api, "2026-10-01", "2026-10-31")
@@ -196,8 +196,8 @@ def test_csv_import_preview_commit_and_duplicates(acme: dict[str, Any]) -> None:
     assert body["imported"] is False
     assert body["filename"] == "bank.csv"
     assert body["row_count"] == 3
-    assert body["income"] == [{"currency": "USD", "amount_minor": 120_000}]
-    assert body["expense"] == [{"currency": "USD", "amount_minor": 5_449}]
+    assert body["income"] == [{"currency": "INR", "amount_minor": 120_000}]
+    assert body["expense"] == [{"currency": "INR", "amount_minor": 5_449}]
     assert api.get(f"{F}/transactions").json()["total"] == 0  # preview writes nothing
 
     params["preview"] = False
@@ -255,7 +255,7 @@ def test_budgets_against_actuals(acme: dict[str, Any], make_api: Any, db: Any) -
     assert set_rent.json() == {
         "id": set_rent.json()["id"],
         "category": "Rent",
-        "currency": "USD",
+        "currency": "INR",
         "budget_minor": 100_000,
         "actual_minor": 105_000,
         "remaining_minor": -5_000,
@@ -322,7 +322,7 @@ def test_invoice_lifecycle_and_payment(acme: dict[str, Any], make_api: Any, db: 
     assert api.patch(f"{F}/invoices/{invoice['id']}", json={"notes": "x"}).status_code == 409
     receivables = api.get(f"{F}/receivables").json()
     assert receivables["outstanding_count"] == 1
-    assert receivables["overdue"] == [{"currency": "USD", "amount_minor": 50_000}]
+    assert receivables["overdue"] == [{"currency": "INR", "amount_minor": 50_000}]
 
     paid = api.post(f"{F}/invoices/{invoice['id']}/payment", json={"paid_on": "2026-11-20"})
     assert paid.status_code == 200, paid.text
@@ -471,23 +471,23 @@ def test_finance_agent_reads_exact_figures(acme: dict[str, Any], api_settings: S
             call_tool("finance__list_transactions", {"query": "big", "start": "2026-11-01"}, "t3"),
             call_tool("finance__receivables", {}, "t4"),
             call_tool("finance__summary", {"start": "2026-11-30", "end": "2026-11-01"}, "t5"),
-            answer("November net was 334.50 USD."),
+            answer("November net was 334.50 INR."),
         ]
     )
     assert run_worker_once(api_settings, provider) == "succeeded"
     results = _tool_results(provider)
     assert [r["is_error"] for r in results] == [False, False, False, False, True]
     summary, budgets, transactions, receivables, _bad = (r["content"] for r in results)
-    assert "1234.50 USD" in summary
-    assert "900.00 USD" in summary
-    assert "334.50 USD" in summary
+    assert "1234.50 INR" in summary
+    assert "900.00 INR" in summary
+    assert "334.50 INR" in summary
     assert "1500 JPY" in summary  # zero-decimal currency, not 15.00
     assert "do not estimate" in summary
-    assert "-100.00 USD" in budgets  # 800 budget, 900 spent
+    assert "-100.00 INR" in budgets  # 800 budget, 900 spent
     assert "112.50" in budgets  # percent used
     assert "Big sale" in transactions
     assert "Rent" not in transactions
-    assert "10.88 USD" in receivables
+    assert "10.88 INR" in receivables
 
     # Agents have no tools that write financial records.
     catalog = api.get("/api/v1/ai/catalog").json()

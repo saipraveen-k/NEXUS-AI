@@ -89,7 +89,7 @@ class Deal(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     title: Mapped[str] = mapped_column(String(160))
     stage: Mapped[DealStage] = mapped_column(_pg_enum(DealStage, "deal_stage"))
     amount_minor: Mapped[int | None] = mapped_column(BigInteger)
-    currency: Mapped[str] = mapped_column(String(3), default="USD")
+    currency: Mapped[str] = mapped_column(String(3), default="INR")
     expected_close_on: Mapped[date | None] = mapped_column(Date)
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     lost_reason: Mapped[str | None] = mapped_column(String(300))
@@ -140,7 +140,7 @@ class Referral(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     chapter: Mapped[str | None] = mapped_column(String(120))
     status: Mapped[ReferralStatus] = mapped_column(_pg_enum(ReferralStatus, "referral_status"))
     amount_minor: Mapped[int | None] = mapped_column(BigInteger)
-    currency: Mapped[str] = mapped_column(String(3), default="USD")
+    currency: Mapped[str] = mapped_column(String(3), default="INR")
     referred_on: Mapped[date] = mapped_column(Date)
     notes: Mapped[str] = mapped_column(Text, default="")
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(

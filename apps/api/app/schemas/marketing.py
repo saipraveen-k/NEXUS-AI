@@ -30,7 +30,7 @@ class CampaignCreate(_Strict):
     start_on: date | None = None
     end_on: date | None = None
     budget_minor: Annotated[int, Field(ge=0, le=MAX_AMOUNT_MINOR)] | None = None
-    currency: Currency = "USD"
+    currency: Currency = "INR"
     owner_id: uuid.UUID | None = None
 
 
@@ -137,7 +137,7 @@ class ResultCreate(_Strict):
     clicks: Count | None = None
     conversions: Count | None = None
     spend_minor: Annotated[int, Field(ge=0, le=MAX_AMOUNT_MINOR)] | None = None
-    currency: Currency = "USD"
+    currency: Currency = "INR"
     source: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     note: Note = ""
 

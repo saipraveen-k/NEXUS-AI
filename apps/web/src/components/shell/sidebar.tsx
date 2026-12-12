@@ -27,7 +27,7 @@ export function Sidebar({ collapsed, canToggle, onToggle, onOpenCommandPalette }
       aria-label="Sidebar"
       data-collapsed={collapsed}
       className={cn(
-        "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-border bg-bg-subtle md:flex",
+        "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-border bg-sidebar md:flex",
         "transition-[width] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]",
         collapsed ? "w-[60px]" : "w-60",
       )}

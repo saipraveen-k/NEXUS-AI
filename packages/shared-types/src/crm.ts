@@ -203,6 +203,9 @@ export const contactFormSchema = z.object({
 });
 export type ContactFormValues = z.infer<typeof contactFormSchema>;
 
+/** The currency new records start in. Existing records keep their own. */
+export const DEFAULT_CURRENCY = "INR";
+
 export const currencyCodeSchema = z
   .string()
   .trim()
@@ -257,7 +260,7 @@ export function formatMoney(amountMinor: number, currency: string, locale?: stri
   const exponent = minorUnitExponent(currency);
   const decimal = minorToDecimal(amountMinor, currency);
   try {
-    return new Intl.NumberFormat(locale, {
+    return new Intl.NumberFormat(locale ?? (currency === "INR" ? "en-IN" : undefined), {
       style: "currency",
       currency,
       minimumFractionDigits: exponent,

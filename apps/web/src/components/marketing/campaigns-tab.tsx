@@ -8,6 +8,7 @@ import {
   CONTENT_STATUS_LABEL,
   contentStatusSchema,
   currencyCodeSchema,
+  DEFAULT_CURRENCY,
   formatMoney,
   minorToDecimal,
   parseMoney,
@@ -248,7 +249,7 @@ function CampaignForm({ campaign, onSaved }: { campaign: Campaign | null; onSave
   const [status, setStatus] = useState<CampaignStatus>(campaign?.status ?? "planned");
   const [startOn, setStartOn] = useState(campaign?.start_on ?? "");
   const [endOn, setEndOn] = useState(campaign?.end_on ?? "");
-  const [currency, setCurrency] = useState(campaign?.currency ?? "USD");
+  const [currency, setCurrency] = useState(campaign?.currency ?? DEFAULT_CURRENCY);
   const [budget, setBudget] = useState(
     campaign?.budget_minor != null ? minorToDecimal(campaign.budget_minor, campaign.currency) : "",
   );
@@ -261,7 +262,7 @@ function CampaignForm({ campaign, onSaved }: { campaign: Campaign | null; onSave
     const budgetMinor =
       budget.trim() === "" || !code.success ? null : parseMoney(budget, code.data);
     if (!name.trim()) next.name = "Give the campaign a name.";
-    if (!code.success) next.currency = "A three-letter code like USD.";
+    if (!code.success) next.currency = "A three-letter code like INR.";
     if (budget.trim() !== "" && code.success && (budgetMinor === null || budgetMinor < 0)) {
       next.budget = "An amount like 2500.00, or leave it empty.";
     }

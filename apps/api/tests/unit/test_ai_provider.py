@@ -21,6 +21,7 @@ from app.ai.provider import (
     user_text,
 )
 from app.core.errors import RateLimitedError
+from app.tools.builtin import TOOLS
 
 Handler = Callable[[httpx2.Request], httpx2.Response]
 
@@ -233,3 +234,34 @@ def test_check_uses_models_api_and_spends_no_tokens() -> None:
 
     rejected = _run(_provider(Recorder(_error(401, "authentication_error"))).check())
     assert (rejected.configured, rejected.reachable) == (True, False)
+
+
+def test_every_tool_sends_only_schema_keywords_claude_strict_mode_accepts() -> None:
+    recorder = Recorder(httpx2.Response(200, json=_message()))
+    tools = [tool.provider_definition() for tool in TOOLS.all()]
+    asyncio.run(_provider(recorder).generate(_request(tools=tools)))
+
+    unsupported = {
+        *("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"),
+        *("minLength", "maxLength", "pattern", "maxItems", "uniqueItems"),
+    }
+
+    def keywords(schema: Any) -> set[str]:
+        if isinstance(schema, list):
+            return set().union(*map(keywords, schema))
+        if not isinstance(schema, dict):
+            return set()
+        found = set(schema)
+        for key, value in schema.items():
+            if key in ("properties", "$defs"):
+                found |= set().union(*map(keywords, value.values()))
+            else:
+                found |= keywords(value)
+        return found
+
+    strict = [tool for tool in recorder.body["tools"] if tool.get("strict")]
+    assert strict
+    for tool in strict:
+        assert not keywords(tool["input_schema"]) & unsupported, tool["name"]
+    # The limit still reaches the model, as text.
+    assert "maximum: " in json.dumps(strict)

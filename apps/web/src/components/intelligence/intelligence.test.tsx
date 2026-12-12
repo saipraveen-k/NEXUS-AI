@@ -280,7 +280,7 @@ afterEach(() => vi.restoreAllMocks());
 describe("overview", () => {
   it("shows measured numbers and says when a cost is unknown", async () => {
     renderView();
-    expect(await screen.findByText("$0.0015")).toBeVisible();
+    expect(await screen.findByText("₹0.14")).toBeVisible();
     expect(screen.getByText("Plus 1 calls of unknown cost")).toBeVisible();
     expect(screen.getByText("Built-in defaults")).toBeVisible();
     expect(screen.getByText("Paused after errors")).toBeVisible();
@@ -364,7 +364,7 @@ describe("performance", () => {
       "50%",
       "1.5 s",
       "4.4k",
-      "$0.0015+ 1 unknown",
+      "₹0.14+ 1 unknown",
     ]);
   });
 
@@ -448,17 +448,17 @@ describe("budget", () => {
       screen.getByText(/2 finished calls whose cost the provider didn't report/),
     ).toBeVisible();
     const monthly = screen.getByLabelText("Monthly budget");
-    expect(monthly).toHaveValue("5");
+    expect(monthly).toHaveValue("465");
     await userEvent.clear(monthly);
-    await userEvent.type(screen.getByLabelText("Limit per task"), "0.123456");
-    await userEvent.type(screen.getByLabelText("Claude by Anthropic per month"), "4");
+    await userEvent.type(screen.getByLabelText("Limit per task"), "46.50");
+    await userEvent.type(screen.getByLabelText("Claude by Anthropic per month"), "372");
     await userEvent.click(screen.getByRole("button", { name: "Save limits" }));
     await waitFor(() =>
       expect(sent("PATCH")?.body.changes).toEqual({
         monthly_budget_usd: null,
-        max_task_cost_usd: "0.123456",
+        max_task_cost_usd: "0.500000",
         max_attempt_cost_usd: null,
-        provider_budgets_usd: { anthropic: "4" },
+        provider_budgets_usd: { anthropic: "4.000000" },
       }),
     );
   });
@@ -483,7 +483,7 @@ describe("registry", () => {
   it("lists models with prices and why one can't be used", async () => {
     renderView();
     await openTab("Models");
-    expect(await screen.findAllByRole("link", { name: "$0.10 / $0.50" })).toHaveLength(2);
+    expect(await screen.findAllByRole("link", { name: "₹9.30 / ₹46.50" })).toHaveLength(2);
     expect(screen.getByText("Its provider isn't connected")).toBeVisible();
     expect(screen.getByText("Free tier: no charge")).toBeVisible();
   });
@@ -514,9 +514,9 @@ describe("history", () => {
 describe("formatMoney", () => {
   it.each([
     [null, "Unknown"],
-    ["0", "$0.00"],
-    ["0.000012", "$0.000012"],
-    ["0.0015", "$0.0015"],
-    ["12.5", "$12.50"],
+    ["0", "₹0.00"],
+    ["0.000012", "₹0.0011"],
+    ["0.0015", "₹0.14"],
+    ["1250", "₹1,16,250.00"],
   ])("%s becomes %s", (value, text) => expect(formatMoney(value)).toBe(text));
 });

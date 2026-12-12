@@ -5,7 +5,7 @@ import type { RegistryModel } from "@nexus/shared-types";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-import { humanize, providerLabel, Table, tableHead, Td, Th } from "./shared";
+import { formatMoney, humanize, providerLabel, Table, tableHead, Td, Th } from "./shared";
 
 const compact = new Intl.NumberFormat("en-US", { notation: "compact" });
 
@@ -70,7 +70,8 @@ export function RegistryTab({ models }: { models: RegistryModel[] }) {
                     rel="noreferrer"
                     className="underline decoration-border underline-offset-2 hover:text-fg"
                   >
-                    ${model.price.input_usd_per_mtok} / ${model.price.output_usd_per_mtok}
+                    {formatMoney(model.price.input_usd_per_mtok)} /{" "}
+                    {formatMoney(model.price.output_usd_per_mtok)}
                   </a>
                 ) : (
                   "Unknown"
@@ -79,7 +80,7 @@ export function RegistryTab({ models }: { models: RegistryModel[] }) {
                   {model.billing_tier === "free"
                     ? "Free tier: no charge"
                     : model.next_price
-                      ? `$${model.next_price.input_usd_per_mtok} / $${model.next_price.output_usd_per_mtok} from ${model.next_price.effective_from}`
+                      ? `${formatMoney(model.next_price.input_usd_per_mtok)} / ${formatMoney(model.next_price.output_usd_per_mtok)} from ${model.next_price.effective_from}`
                       : `Checked ${model.verified_on}`}
                 </span>
               </Td>

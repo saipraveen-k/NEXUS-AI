@@ -9,6 +9,7 @@ import {
   type ContentStatus,
   contentStatusSchema,
   currencyCodeSchema,
+  DEFAULT_CURRENCY,
   formatMoney,
   parseCount,
   parseMoney,
@@ -680,7 +681,7 @@ function ResultPanel({ content: c, onDone, onCancel }: PanelProps) {
   const [clicks, setClicks] = useState("");
   const [conversions, setConversions] = useState("");
   const [spend, setSpend] = useState("");
-  const [currency, setCurrency] = useState("USD");
+  const [currency, setCurrency] = useState(DEFAULT_CURRENCY);
   const [source, setSource] = useState("");
   const [note, setNote] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});

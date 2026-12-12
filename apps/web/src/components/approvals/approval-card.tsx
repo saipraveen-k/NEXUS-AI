@@ -1,7 +1,7 @@
 "use client";
 
 import { type Approval, type ApprovalStatus, roleAtLeast } from "@nexus/shared-types";
-import { Check, Clock, Fingerprint, Loader2, ShieldAlert, X } from "lucide-react";
+import { Check, Clock, Fingerprint, Globe, Loader2, ShieldAlert, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useApprovalDecision } from "@/hooks/use-approvals";
 import { formatDateTime, formatRelative } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 const STATUS_TONE: Record<ApprovalStatus, "warning" | "success" | "danger" | "neutral" | "info"> = {
   pending: "warning",
@@ -40,7 +41,13 @@ export function ApprovalCard({ approval }: { approval: Approval }) {
 
   return (
     <article
-      className="rounded-lg border border-border bg-surface"
+      className={cn(
+        "relative overflow-hidden rounded-lg border border-border bg-surface shadow-card",
+        approval.status === "pending" &&
+          "before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:content-['']",
+        approval.status === "pending" &&
+          (approval.level >= 2 ? "before:bg-danger" : "before:bg-warning"),
+      )}
       aria-labelledby={`approval-${approval.id}`}
     >
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3">
@@ -73,18 +80,27 @@ export function ApprovalCard({ approval }: { approval: Approval }) {
           <Badge tone={approval.level >= 2 ? "danger" : "warning"}>
             Level {approval.level} · {approval.level >= 2 ? "External" : "Internal"}
           </Badge>
-          <Badge tone={STATUS_TONE[approval.status]}>{approval.status}</Badge>
+          <Badge tone={STATUS_TONE[approval.status]} className="capitalize">
+            {approval.status}
+          </Badge>
         </div>
       </header>
 
       <div className="space-y-3 px-4 py-3">
+        {approval.status === "pending" && approval.level >= 2 ? (
+          <p className="flex items-start gap-2 rounded-md border border-danger/30 bg-danger-subtle px-3 py-2 text-xs text-fg">
+            <Globe className="mt-px size-3.5 shrink-0 text-danger" aria-hidden />
+            This action reaches people or systems outside your business. It runs only if you approve
+            it, exactly as shown below.
+          </p>
+        ) : null}
         {approval.context ? (
           <p className="text-xs text-fg-secondary">
             <span className="text-fg-muted">Task:</span> {approval.context}
           </p>
         ) : null}
         <div>
-          <p className="mb-1 flex items-center justify-between text-xs text-fg-muted">
+          <p className="mb-1 flex flex-wrap items-center justify-between gap-x-3 text-xs text-fg-muted">
             <span>
               Exact action payload · <code className="font-mono">{approval.tool_name}</code>
             </span>

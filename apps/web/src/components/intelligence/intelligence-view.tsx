@@ -23,7 +23,7 @@ export function IntelligenceView() {
     <QueryState query={status.isPending || status.isError ? status : models} what="model routing">
       {status.data && models.data ? (
         <Tabs defaultValue="overview" onValueChange={() => save.reset()}>
-          <TabsList className="flex-wrap">
+          <TabsList>
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="performance">Performance</TabsTrigger>
             <TabsTrigger value="policy">Policy</TabsTrigger>

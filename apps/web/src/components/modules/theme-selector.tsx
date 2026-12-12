@@ -4,7 +4,7 @@ import { Check } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useSyncExternalStore } from "react";
 
-import { THEME_OPTIONS } from "@/components/shell/user-menu";
+import { applyTheme, THEME_OPTIONS } from "@/components/shell/theme-toggle";
 import { cn } from "@/lib/utils";
 
 const noopSubscribe = () => () => {};
@@ -30,7 +30,7 @@ export function ThemeSelector() {
             type="button"
             role="radio"
             aria-checked={selected}
-            onClick={() => setTheme(value)}
+            onClick={() => applyTheme(setTheme, value)}
             className={cn(
               "group flex flex-col gap-3 rounded-lg border p-3 text-left transition-colors outline-none",
               "focus-visible:ring-2 focus-visible:ring-ring",
@@ -55,8 +55,8 @@ export function ThemeSelector() {
 }
 
 function ThemePreview({ variant }: { variant: "dark" | "light" | "system" }) {
-  const dark = { bg: "#09090b", side: "#111114", card: "#18181b", line: "#29292f" };
-  const light = { bg: "#fafafa", side: "#f4f4f5", card: "#ffffff", line: "#e4e4e7" };
+  const dark = { bg: "#090b12", side: "#0d1019", card: "#121725", line: "#263044" };
+  const light = { bg: "#f7f8fc", side: "#ffffff", card: "#ffffff", line: "#e5e7eb" };
   const panel = (p: typeof dark, clip?: string) => (
     <div className="absolute inset-0 flex" style={{ background: p.bg, clipPath: clip }}>
       <div className="w-1/4" style={{ background: p.side, borderRight: `1px solid ${p.line}` }} />

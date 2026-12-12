@@ -19,9 +19,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { FormAlert } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { agentKeys, useAgents, useAiCatalog, useOrgHeaders } from "@/hooks/use-agents";
-import { AgentIcon } from "@/lib/agent-icons";
+import { AgentTile } from "@/lib/agent-icons";
 import { apiRequest } from "@/lib/api/client";
-import { cn } from "@/lib/utils";
 
 import { AiConnection } from "./ai-connection";
 import { IndustryPacks } from "./industry-packs";
@@ -87,14 +86,7 @@ export function AgentsView() {
                     href={`/agents/${agent.id}`}
                     className="group flex items-center gap-3 px-4 py-3 transition-colors outline-none hover:bg-surface-hover focus-visible:bg-surface-hover"
                   >
-                    <span
-                      className={cn(
-                        "flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-bg-subtle",
-                        agent.status === "active" ? "text-accent" : "text-fg-muted",
-                      )}
-                    >
-                      <AgentIcon name={agent.icon} className="size-4" strokeWidth={1.75} />
-                    </span>
+                    <AgentTile icon={agent.icon} muted={agent.status !== "active"} />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2 text-[13px] font-medium text-fg">
                         {agent.name}
@@ -180,11 +172,12 @@ function TemplateGallery({
           const added = addedTypes.has(template.agent_type);
           const pending = add.isPending && add.variables?.agent_type === template.agent_type;
           return (
-            <Card key={template.agent_type} className="flex flex-col gap-3 p-4">
+            <Card
+              key={template.agent_type}
+              className="flex flex-col gap-3 p-4 transition-shadow hover:shadow-card-hover"
+            >
               <div className="flex items-start justify-between gap-3">
-                <span className="flex size-9 items-center justify-center rounded-lg border border-border bg-bg-subtle text-accent">
-                  <AgentIcon name={template.icon} className="size-4" strokeWidth={1.75} />
-                </span>
+                <AgentTile icon={template.icon} />
                 {canAdd ? (
                   <Button
                     size="sm"

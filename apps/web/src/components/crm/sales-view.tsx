@@ -23,6 +23,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import {
   useContacts,
   useDeals,
@@ -329,6 +330,7 @@ function DealCard({
 function ClosedDeals({ deals }: { deals: Deal[] }) {
   const { organization } = useSession();
   const isAdmin = roleAtLeast(organization.role, "admin");
+  const confirm = useConfirm();
   const remove = useDeleteDeal();
   if (deals.length === 0) return null;
   return (
@@ -381,10 +383,13 @@ function ClosedDeals({ deals }: { deals: Deal[] }) {
                       variant="ghost"
                       aria-label={`Delete ${d.title}`}
                       disabled={remove.isPending}
-                      onClick={() => {
-                        if (window.confirm(`Delete the deal "${d.title}"? This can't be undone.`)) {
-                          remove.mutate(d.id);
-                        }
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: "Delete this deal?",
+                          description: `"${d.title}" will be deleted. This can't be undone.`,
+                          confirmLabel: "Delete deal",
+                        });
+                        if (ok) remove.mutate(d.id);
                       }}
                     >
                       <Trash2 />
@@ -412,6 +417,7 @@ function ReferralsTab({
   const summary = useReferralSummary();
   const referrals = useReferrals();
   const update = useUpdateReferral();
+  const confirm = useConfirm();
   const remove = useDeleteReferral();
 
   if (summary.isPending || referrals.isPending) return <Skeleton className="h-64" />;
@@ -587,10 +593,13 @@ function ReferralsTab({
                         variant="ghost"
                         aria-label={`Delete referral of ${r.referred.full_name}`}
                         disabled={remove.isPending}
-                        onClick={() => {
-                          if (window.confirm("Delete this referral? This can't be undone.")) {
-                            remove.mutate(r.id);
-                          }
+                        onClick={async () => {
+                          const ok = await confirm({
+                            title: "Delete this referral?",
+                            description: "This can't be undone.",
+                            confirmLabel: "Delete referral",
+                          });
+                          if (ok) remove.mutate(r.id);
                         }}
                       >
                         <Trash2 />
